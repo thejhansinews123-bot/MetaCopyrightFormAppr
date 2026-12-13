@@ -246,4 +246,298 @@ class MainActivity : Activity() {
             InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
         )
         etPageOrChannel = addLabeledInput(
-            
+            "Page / Profile / Account Name",
+            "Enter profile or page name (optional)",
+            InputType.TYPE_CLASS_TEXT
+        )
+
+        addSectionHeader("2. Reported Content & Rights Details")
+        etContentUrl = addLabeledInput(
+            "Reported Content URL *",
+            "https://...",
+            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+        )
+        etRightsOwner = addLabeledInput(
+            "Copyright Owner Name *",
+            "Person or organization owning the rights",
+            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_WORDS
+        )
+        etDescription = addLabeledInput(
+            "Description of Original Work & Infringement *",
+            "Describe original work and unauthorized copy",
+            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE,
+            3
+        )
+
+        cbDeclaration = CheckBox(this).apply {
+            text = "I declare in good faith that the disputed use is not authorized and this notice is accurate."
+            setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(13f))
+            setPadding(dp(6), dp(8), dp(6), dp(8))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply {
+                topMargin = dp(8)
+                bottomMargin = dp(14)
+            }
+        }
+        cardContainer.addView(cbDeclaration)
+
+        btnPreviewSummary = createActionButton("Preview Formatted Notice", "#0F766E") {
+            if (validateForm(true)) {
+                showSummaryDialogLikeView(buildNoticeText())
+            }
+        }
+        cardContainer.addView(
+            btnPreviewSummary,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(46)
+            ).apply { bottomMargin = dp(10) }
+        )
+
+        val saveExportRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            weightSum = 2f
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(10) }
+        }
+
+        btnSaveDraft = createActionButton("Save Draft", "#1D4ED8") {
+            saveCurrentDraft()
+        }
+        saveExportRow.addView(
+            btnSaveDraft,
+            LinearLayout.LayoutParams(0, dp(44), 1f).apply { rightMargin = dp(6) }
+        )
+
+        btnExportText = createActionButton("Export .TXT File", "#15803D") {
+            if (validateForm(true)) {
+                exportNoticeToFile()
+            }
+        }
+        saveExportRow.addView(
+            btnExportText,
+            LinearLayout.LayoutParams(0, dp(44), 1f).apply { leftMargin = dp(6) }
+        )
+
+        cardContainer.addView(saveExportRow)
+
+        btnClearForm = createActionButton("Clear Fields", "#B91C1C") {
+            clearInputs()
+            showBanner("Form fields cleared.", false)
+        }
+        cardContainer.addView(
+            btnClearForm,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(42)
+            ).apply { bottomMargin = dp(18) }
+        )
+
+        tvSavedDraftsHeader = TextView(this).apply {
+            text = "Saved Local Drafts"
+            setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(16f))
+            setTypeface(typeface, Typeface.BOLD)
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(8) }
+        }
+        cardContainer.addView(tvSavedDraftsHeader)
+
+        draftsContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        }
+        cardContainer.addView(draftsContainer)
+
+        mainScrollView.addView(cardContainer)
+        rootLayout.addView(mainScrollView)
+        setContentView(rootLayout)
+    }
+
+    private fun addSectionHeader(title: String) {
+        val tv = TextView(this).apply {
+            text = title
+            setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(15f))
+            setTypeface(typeface, Typeface.BOLD)
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply {
+                topMargin = dp(6)
+                bottomMargin = dp(8)
+            }
+        }
+        sectionHeaders.add(tv)
+        cardContainer.addView(tv)
+    }
+
+    private fun addLabeledInput(
+        label: String,
+        hint: String,
+        inputType: Int,
+        minLines: Int = 1
+    ): EditText {
+        val tvLabel = TextView(this).apply {
+            text = label
+            setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(13f))
+            setTypeface(typeface, Typeface.BOLD)
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(4) }
+        }
+        fieldLabels.add(tvLabel)
+        cardContainer.addView(tvLabel)
+
+        val editText = EditText(this).apply {
+            this.hint = hint
+            this.inputType = inputType
+            this.minLines = minLines
+            setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(14.5f))
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            if (minLines > 1) {
+                gravity = Gravity.TOP or Gravity.START
+            } else {
+                gravity = Gravity.CENTER_VERTICAL or Gravity.START
+                setSingleLine(true)
+                ellipsize = TextUtils.TruncateAt.END
+            }
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(12) }
+        }
+        fieldInputs.add(editText)
+        cardContainer.addView(editText)
+        return editText
+    }
+
+    private fun createActionButton(label: String, bgHex: String, onClick: () -> Unit): Button {
+        return Button(this).apply {
+            text = label
+            setTextColor(Color.WHITE)
+            setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(13.5f))
+            setTypeface(typeface, Typeface.BOLD)
+            isAllCaps = false
+            background = GradientDrawable().apply {
+                cornerRadius = dp(10).toFloat()
+                setColor(Color.parseColor(bgHex))
+            }
+            setPadding(dp(14), dp(8), dp(14), dp(8))
+            setOnClickListener { onClick() }
+        }
+    }
+
+    private fun applyCurrentWallpaper() {
+        val resName = bgImages[bgIndex]
+        val resId = resources.getIdentifier(resName, "drawable", packageName)
+        if (resId != 0) {
+            bgImageView.setImageResource(resId)
+        } else {
+            bgImageView.setImageDrawable(ColorDrawable(Color.parseColor("#1E293B")))
+        }
+    }
+
+    private fun applyThemeColors() {
+        if (isDarkTheme) {
+            bgScrimView.setBackgroundColor(Color.parseColor("#88090D16"))
+            cardContainer.background = GradientDrawable().apply {
+                cornerRadius = dp(18).toFloat()
+                setColor(Color.parseColor("#E6111827"))
+                setStroke(dp(1), Color.parseColor("#33FFFFFF"))
+            }
+            tvTitle.setTextColor(Color.parseColor("#F9FAFB"))
+            tvSubtitle.setTextColor(Color.parseColor("#CBD5E1"))
+            tvSavedDraftsHeader.setTextColor(Color.parseColor("#F9FAFB"))
+            cbDeclaration.setTextColor(Color.parseColor("#E2E8F0"))
+            sectionHeaders.forEach { it.setTextColor(Color.parseColor("#93C5FD")) }
+            fieldLabels.forEach { it.setTextColor(Color.parseColor("#E5E7EB")) }
+            fieldInputs.forEach { et ->
+                et.setTextColor(Color.parseColor("#FFFFFF"))
+                et.setHintTextColor(Color.parseColor("#94A3B8"))
+                et.background = GradientDrawable().apply {
+                    cornerRadius = dp(10).toFloat()
+                    setColor(Color.parseColor("#CC1F2937"))
+                    setStroke(dp(1), Color.parseColor("#4B5563"))
+                }
+            }
+        } else {
+            bgScrimView.setBackgroundColor(Color.parseColor("#660F172A"))
+            cardContainer.background = GradientDrawable().apply {
+                cornerRadius = dp(18).toFloat()
+                setColor(Color.parseColor("#F2FFFFFF"))
+                setStroke(dp(1), Color.parseColor("#E2E8F0"))
+            }
+            tvTitle.setTextColor(Color.parseColor("#0F172A"))
+            tvSubtitle.setTextColor(Color.parseColor("#475569"))
+            tvSavedDraftsHeader.setTextColor(Color.parseColor("#0F172A"))
+            cbDeclaration.setTextColor(Color.parseColor("#1E293B"))
+            sectionHeaders.forEach { it.setTextColor(Color.parseColor("#1D4ED8")) }
+            fieldLabels.forEach { it.setTextColor(Color.parseColor("#1E293B")) }
+            fieldInputs.forEach { et ->
+                et.setTextColor(Color.parseColor("#0F172A"))
+                et.setHintTextColor(Color.parseColor("#94A3B8"))
+                et.background = GradientDrawable().apply {
+                    cornerRadius = dp(10).toFloat()
+                    setColor(Color.parseColor("#F8FAFC"))
+                    setStroke(dp(1), Color.parseColor("#CBD5E1"))
+                }
+            }
+        }
+        refreshSavedDraftsList()
+    }
+
+    private fun showBanner(message: String, isError: Boolean) {
+        tvStatusBanner.visibility = View.VISIBLE
+        tvStatusBanner.text = message
+        tvStatusBanner.background = GradientDrawable().apply {
+            cornerRadius = dp(10).toFloat()
+            setColor(
+                if (isError) Color.parseColor("#FEE2E2")
+                else Color.parseColor("#DCFCE7")
+            )
+            setStroke(
+                dp(1),
+                if (isError) Color.parseColor("#EF4444")
+                else Color.parseColor("#22C55E")
+            )
+        }
+        tvStatusBanner.setTextColor(
+            if (isError) Color.parseColor("#991B1B")
+            else Color.parseColor("#166534")
+        )
+    }
+
+    private fun validateForm(showErrors: Boolean): Boolean {
+        val name = etFullName.text.toString().trim()
+        val email = etEmail.text.toString().trim()
+        val url = etContentUrl.text.toString().trim()
+        val owner = etRightsOwner.text.toString().trim()
+        val desc = etDescription.text.toString().trim()
+
+        if (name.isEmpty()) {
+            if (showErrors) showBanner("Please enter your full legal name.", true)
+            return false
+        }
+        if (email.isEmpty() || !email.contains("@") || !email.contains(".")) {
+            if (showErrors) showBanner("Please enter a valid contact email address.", true)
+            return false
+        }
+        if (url.isEmpty()) {
+            if (showErrors) showBanner("Please enter the reported content URL.", true)
+            return false
+        }
+        if (owner.isEmpty()) {
+            if (showErrors) showBanner("Please enter the copyright owner name.", true)
+            return false
+        }
+        if (desc.isEmpty()) {
+            if (showErrors) showBanner("Pleas
