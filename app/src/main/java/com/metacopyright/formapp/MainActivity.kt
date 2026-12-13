@@ -236,86 +236,14 @@ class MainActivity : Activity() {
 
         addSectionHeader("1. Claimant / Reporter Information")
         etFullName = addLabeledInput(
-            label = "Full Legal Name *",
-            hint = "Enter your full name",
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_WORDS
+            "Full Legal Name *",
+            "Enter your full name",
+            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_WORDS
         )
         etEmail = addLabeledInput(
-            label = "Contact Email Address *",
-            hint = "name@example.com",
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
+            "Contact Email Address *",
+            "name@example.com",
+            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
         )
         etPageOrChannel = addLabeledInput(
-            label = "Page / Profile / Account Name",
-            hint = "Enter profile or page name (optional)",
-            inputType = InputType.TYPE_CLASS_TEXT
-        )
-
-        addSectionHeader("2. Reported Content & Rights Details")
-        etContentUrl = addLabeledInput(
-            label = "Reported Content URL *",
-            hint = "https://...",
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
-        )
-        etRightsOwner = addLabeledInput(
-            label = "Copyright Owner Name *",
-            hint = "Person or organization owning the rights",
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_WORDS
-        )
-        etDescription = addLabeledInput(
-            label = "Description of Original Work & Infringement *",
-            hint = "Describe the original work and where the unauthorized copy appears",
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE,
-            minLines = 3
-        )
-
-        cbDeclaration = CheckBox(this).apply {
-            text = "I have a good-faith belief that the disputed use is not authorized by the copyright owner, its agent, or the law, and the information in this notice is accurate."
-            setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(13f))
-            setPadding(dp(6), dp(8), dp(6), dp(8))
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply {
-                topMargin = dp(8)
-                bottomMargin = dp(14)
-            }
-        }
-        cardContainer.addView(cbDeclaration)
-
-        btnPreviewSummary = createActionButton("Preview Formatted Notice", "#0F766E") {
-            if (validateForm(showErrors = true)) {
-                showSummaryDialogLikeView(buildNoticeText())
-            }
-        }
-        cardContainer.addView(
-            btnPreviewSummary,
-            LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                dp(46)
-            ).apply { bottomMargin = dp(10) }
-        )
-
-        val saveExportRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            weightSum = 2f
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = dp(10) }
-        }
-
-        btnSaveDraft = createActionButton("Save Draft", "#1D4ED8") {
-            saveCurrentDraft()
-        }
-        saveExportRow.addView(
-            btnSaveDraft,
-            LinearLayout.LayoutParams(
-                0,
-                dp(44),
-                1f
-            ).apply { rightMargin = dp(6) }
-        )
-
-        btnExportText = createActionButton("Export .TXT File", "#15803D") {
             
