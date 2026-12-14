@@ -14,6 +14,8 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
+import android.os.Message
+import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -52,12 +54,12 @@ class MainActivity : Activity() {
     }
 
     private enum class ScreenMode {
-        HOME, PAYMENT, COPYRIGHT_FORM, PROTON_MAIL, MONITORING, VPN_PROXY, TEXT_GENERATOR
+        GATE, PAYMENT, MAIN_HUB, COPYRIGHT_FORM, PROTON_MAIL, VPN_PROXY, TEXT_GENERATOR
     }
 
     private val bgImages = listOf(
-        "day_mountain", "night_castle", "castle_bg", "metacopyright_logo",
-        "apple_logo", "payment_car", "qr_payment", "monitor_dark_bg", "purple_lambo"
+        "day_mountain", "castle_bg", "night_castle", "payment_car",
+        "qr_payment", "metacopyright_logo", "apple_logo", "purple_lambo"
     )
 
     private val copyrightTemplates = listOf(
@@ -90,13 +92,11 @@ class MainActivity : Activity() {
 
     private var bgIndex = 0
     private var isDarkTheme = false
-    private var currentMode = ScreenMode.HOME
-    private var protonSessionActive = false
+    private var currentMode = ScreenMode.GATE
+    private var isUnlocked = false
     private var codeRequestedFromForm = false
     private var codeCopiedInProton = false
     private var vpnConnected = false
-    private var isUnlocked = false
-    private var monitoringTabAccounts = true
     private var templateIndex = 0
     private var selectedProxyNode = "Singapore Edge #01 (18 ms)"
 
@@ -110,21 +110,9 @@ class MainActivity : Activity() {
     private lateinit var stageFrame: FrameLayout
     private lateinit var nativeScrollView: ScrollView
     private lateinit var contentContainer: LinearLayout
-    private lateinit var bottomBarHost: LinearLayout
 
     private var metaFormWebView: WebView? = null
     private var protonMailWebView: WebView? = null
-
-    private val monitoredAccounts = mutableListOf(
-        Triple("@techworld", "Active", "09:41 AM"),
-        Triple("@viralpage", "Unavailable", "09:40 AM"),
-        Triple("@digitalcreator", "Active", "09:39 AM")
-    )
-
-    private val monitoredReels = mutableListOf(
-        Triple("https://www.instagram.com/reel/...", "Available", "09:41 AM"),
-        Triple("https://www.instagram.com/reel/...", "Unavailable", "09:38 AM")
-    )
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -133,6 +121,7 @@ class MainActivity : Activity() {
         vpnConnected = prefs.getBoolean("vpn_connected", false)
         isUnlocked = prefs.getBoolean("unlocked", false)
         selectedProxyNode = prefs.getString("proxy_node", selectedProxyNode) ?: selectedProxyNode
+        currentMode = if (isUnlocked) ScreenMode.MAIN_HUB else ScreenMode.GATE
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
             @Suppress("DEPRECATION")
@@ -148,27 +137,21 @@ class MainActivity : Activity() {
         val shell = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         topBarHost = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(12), dp(10), dp(12), dp(6))
+            setPadding(dp(14), dp(10), dp(14), dp(6))
         }
         stageFrame = FrameLayout(this).apply {
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
         }
         nativeScrollView = ScrollView(this).apply {
             isFillViewport = true
-            setPadding(dp(14), dp(6), dp(14), dp(16))
+            setPadding(dp(14), dp(6), dp(14), dp(20))
         }
         contentContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        bottomBarHost = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-            setPadding(dp(10), dp(6), dp(10), dp(10))
-        }
 
         nativeScrollView.addView(contentContainer)
         stageFrame.addView(nativeScrollView)
         shell.addView(topBarHost)
         shell.addView(stageFrame)
-        shell.addView(bottomBarHost)
 
         rootLayout.addView(bgImageView, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         rootLayout.addView(bgScrimView, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
@@ -176,13 +159,13 @@ class MainActivity : Activity() {
         setContentView(rootLayout)
         renderScreen()
     }
-    
+
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
         when (currentMode) {
             ScreenMode.COPYRIGHT_FORM -> if (metaFormWebView?.canGoBack() == true) metaFormWebView?.goBack() else goHome()
             ScreenMode.PROTON_MAIL -> if (protonMailWebView?.canGoBack() == true) protonMailWebView?.goBack() else goHome()
-            ScreenMode.HOME -> {
+            ScreenMode.GATE -> {
                 @Suppress("DEPRECATION")
                 super.onBackPressed()
             }
@@ -197,7 +180,7 @@ class MainActivity : Activity() {
     }
 
     private fun goHome() {
-        currentMode = ScreenMode.HOME
+        currentMode = if (isUnlocked) ScreenMode.MAIN_HUB else ScreenMode.GATE
         renderScreen()
     }
 
@@ -213,10 +196,15 @@ class MainActivity : Activity() {
     private fun secondaryTextColor(): Int = Color.parseColor(if (isDarkTheme) "#CBD5E1" else "#475569")
 
     private fun applyBackgroundAndScrim() {
-        val id = resources.getIdentifier(bgImages[bgIndex], "drawable", packageName)
+        val activeBg = when (currentMode) {
+            ScreenMode.PAYMENT -> "payment_car"
+            ScreenMode.MAIN_HUB -> "castle_bg"
+            else -> bgImages[bgIndex]
+        }
+        val id = resources.getIdentifier(activeBg, "drawable", packageName)
         if (id != 0) bgImageView.setImageResource(id)
         else bgImageView.setImageDrawable(ColorDrawable(Color.parseColor(if (isDarkTheme) "#090D16" else "#DCE8F5")))
-        bgScrimView.setBackgroundColor(Color.parseColor(if (isDarkTheme) "#99050811" else "#59E6F2EE"))
+        bgScrimView.setBackgroundColor(Color.parseColor(if (isDarkTheme) "#99050811" else "#48E6F2EE"))
     }
 
     private fun pillBg(fillHex: String, radiusDp: Float = 20f, strokeHex: String? = null): GradientDrawable =
@@ -249,6 +237,8 @@ class MainActivity : Activity() {
 
     private fun pillBtn(label: String, tintHex: String, onClick: () -> Unit): Button = Button(this).apply {
         text = label
+        maxLines = 1
+        ellipsize = TextUtils.TruncateAt.END
         setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(12.5f))
         setTypeface(typeface, Typeface.BOLD)
         isAllCaps = false
@@ -260,6 +250,8 @@ class MainActivity : Activity() {
 
     private fun actionBtn(label: String, bgHex: String, onClick: () -> Unit): Button = Button(this).apply {
         text = label
+        maxLines = 1
+        ellipsize = TextUtils.TruncateAt.END
         setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(13.5f))
         setTypeface(typeface, Typeface.BOLD)
         isAllCaps = false
@@ -297,7 +289,6 @@ class MainActivity : Activity() {
     private fun renderScreen() {
         applyBackgroundAndScrim()
         rebuildTopBar()
-        rebuildBottomBar()
 
         val webMode = currentMode == ScreenMode.COPYRIGHT_FORM || currentMode == ScreenMode.PROTON_MAIL
         nativeScrollView.visibility = if (webMode) View.GONE else View.VISIBLE
@@ -305,16 +296,16 @@ class MainActivity : Activity() {
         protonMailWebView?.visibility = if (currentMode == ScreenMode.PROTON_MAIL) View.VISIBLE else View.GONE
 
         when (currentMode) {
-            ScreenMode.HOME -> renderHomeScreen()
+            ScreenMode.GATE -> renderGateScreen()
             ScreenMode.PAYMENT -> renderPaymentScreen()
+            ScreenMode.MAIN_HUB -> renderMainHubScreen()
             ScreenMode.COPYRIGHT_FORM -> ensureFormWebView()
             ScreenMode.PROTON_MAIL -> ensureMailWebView()
-            ScreenMode.MONITORING -> renderMonitoringScreen()
             ScreenMode.VPN_PROXY -> renderVpnProxyScreen()
             ScreenMode.TEXT_GENERATOR -> renderTextGeneratorScreen()
         }
     }
-
+    
     private fun rebuildTopBar() {
         topBarHost.removeAllViews()
         val bar = LinearLayout(this).apply {
@@ -335,19 +326,28 @@ class MainActivity : Activity() {
         }
         bar.addView(logoBox)
 
+        val titleText = when (currentMode) {
+            ScreenMode.COPYRIGHT_FORM -> "Meta copyright form"
+            ScreenMode.PROTON_MAIL -> "Proton Mail"
+            ScreenMode.PAYMENT -> "Payment"
+            else -> BRAND_NAME
+        }
         bar.addView(TextView(this).apply {
-            text = BRAND_NAME
-            setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(19f))
+            text = titleText
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(18f))
             setTypeface(typeface, Typeface.BOLD)
             setTextColor(primaryTextColor())
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         })
-        if (currentMode != ScreenMode.HOME) {
-            val backLabel = if (currentMode == ScreenMode.PROTON_MAIL && protonSessionActive) "Back to Home" else "Home"
-            bar.addView(pillBtn(backLabel, "#38BDF8") { goHome() }.apply {
+
+        if (currentMode != ScreenMode.GATE && currentMode != ScreenMode.MAIN_HUB) {
+            bar.addView(pillBtn("Back", "#38BDF8") { goHome() }.apply {
                 layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(36)).apply { rightMargin = dp(6) }
             })
         }
+
         bar.addView(pillBtn("☀  ☾", if (isDarkTheme) "#FBBF24" else "#0F172A") {
             isDarkTheme = !isDarkTheme
             prefs.edit().putBoolean("dark_theme", isDarkTheme).apply()
@@ -373,9 +373,14 @@ class MainActivity : Activity() {
                         currentMode = ScreenMode.PROTON_MAIL
                         renderScreen()
                     }.apply {
-                        layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(38))
+                        layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(38)).apply { rightMargin = dp(8) }
                     })
                 }
+                row.addView(pillBtn("Reload Form", "#0E6E47") {
+                    metaFormWebView?.reload()
+                }.apply {
+                    layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(38))
+                })
             }
             ScreenMode.PROTON_MAIL -> {
                 row.addView(pillBtn(if (codeCopiedInProton) "Code Copied ✓" else "Mark Code Copied", "#16A34A") {
@@ -389,23 +394,15 @@ class MainActivity : Activity() {
                     currentMode = ScreenMode.COPYRIGHT_FORM
                     renderScreen()
                 }.apply {
+                    layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(38)).apply { rightMargin = dp(8) }
+                })
+                row.addView(pillBtn("Reload Mail", "#8B5CF6") {
+                    protonMailWebView?.reload()
+                }.apply {
                     layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(38))
                 })
             }
             else -> {
-                row.addView(pillBtn("Wallpaper", "#06B6D4") {
-                    bgIndex = (bgIndex + 1) % bgImages.size
-                    prefs.edit().putInt("bg_index", bgIndex).apply()
-                    renderScreen()
-                }.apply {
-                    layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(38)).apply { rightMargin = dp(8) }
-                })
-                row.addView(pillBtn(if (vpnConnected) "VPN: Connected" else "VPN / Proxy", if (vpnConnected) "#16A34A" else "#F59E0B") {
-                    currentMode = ScreenMode.VPN_PROXY
-                    renderScreen()
-                }.apply {
-                    layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(38)).apply { rightMargin = dp(8) }
-                })
                 row.addView(pillBtn("Support", "#0E6E47") {
                     showSupportDialog()
                 }.apply {
@@ -417,41 +414,21 @@ class MainActivity : Activity() {
         topBarHost.addView(scroll)
     }
 
-    private fun rebuildBottomBar() {
-        bottomBarHost.removeAllViews()
-        val items = listOf(
-            Triple("Monitoring", ScreenMode.MONITORING, "#10B981"),
-            Triple("Email", ScreenMode.PROTON_MAIL, "#8B5CF6"),
-            Triple("Proxy", ScreenMode.VPN_PROXY, "#0E6E47"),
-            Triple("Text Gen", ScreenMode.TEXT_GENERATOR, "#2563EB")
-        )
-        for ((idx, item) in items.withIndex()) {
-            val (label, targetMode, accent) = item
-            val active = currentMode == targetMode
-            bottomBarHost.addView(pillBtn(label, if (active) "#0E6E47" else accent) {
-                if (targetMode == ScreenMode.PROTON_MAIL) protonSessionActive = true
-                currentMode = targetMode
-                renderScreen()
-            }.apply {
-                if (active) setTextColor(Color.WHITE)
-                layoutParams = LinearLayout.LayoutParams(0, dp(42), 1f).apply {
-                    if (idx > 0) leftMargin = dp(6)
-                }
-            })
-        }
-    }
-    
-    private fun createTileCard(title: String, subtitle: String, badgeHex: String, onClick: () -> Unit): LinearLayout =
-        glassCard(badgeHex).apply {
+    private fun createTileCard(title: String, subtitle: String, accentHex: String, onClick: () -> Unit): LinearLayout =
+        glassCard(accentHex).apply {
             setPadding(dp(12), dp(12), dp(12), dp(12))
             addView(TextView(this@MainActivity).apply {
                 text = title
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
                 setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(14.5f))
                 setTypeface(typeface, Typeface.BOLD)
                 setTextColor(primaryTextColor())
             })
             addView(TextView(this@MainActivity).apply {
                 text = subtitle
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
                 setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(11.5f))
                 setTextColor(secondaryTextColor())
                 setPadding(0, dp(2), 0, 0)
@@ -459,7 +436,7 @@ class MainActivity : Activity() {
             attachSmoothPress(this, onClick)
         }
 
-    private fun renderHomeScreen() {
+    private fun renderGateScreen() {
         contentContainer.removeAllViews()
 
         val planCard = glassCard("#0E6E47").apply {
@@ -467,7 +444,7 @@ class MainActivity : Activity() {
                 bottomMargin = dp(12)
             }
         }
-        val badgeTv = TextView(this).apply {
+        planCard.addView(TextView(this).apply {
             text = "👑  Premium Plan"
             setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(12f))
             setTypeface(typeface, Typeface.BOLD)
@@ -477,9 +454,7 @@ class MainActivity : Activity() {
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
                 bottomMargin = dp(6)
             }
-        }
-        planCard.addView(badgeTv)
-
+        })
         val planRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -507,30 +482,19 @@ class MainActivity : Activity() {
         planCard.addView(planRow)
         contentContainer.addView(planCard)
 
+        val lockMsg = {
+            Toast.makeText(this, "Pehle Access Key login karein ya Subscribe karein", Toast.LENGTH_SHORT).show()
+        }
         val gridRow1 = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
                 bottomMargin = dp(10)
             }
         }
-        gridRow1.addView(createTileCard(
-            "Secure VPN",
-            if (vpnConnected) "Connected" else "Shield & Relay",
-            "#2563EB"
-        ) {
-            currentMode = ScreenMode.VPN_PROXY
-            renderScreen()
-        }.apply {
+        gridRow1.addView(createTileCard("Secure VPN", "Shield & Relay", "#2563EB", lockMsg).apply {
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = dp(5) }
         })
-        gridRow1.addView(createTileCard(
-            "Proxy Service",
-            selectedProxyNode.substringBefore(" ("),
-            "#7C3AED"
-        ) {
-            currentMode = ScreenMode.VPN_PROXY
-            renderScreen()
-        }.apply {
+        gridRow1.addView(createTileCard("Proxy Service", selectedProxyNode.substringBefore(" ("), "#7C3AED", lockMsg).apply {
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { leftMargin = dp(5) }
         })
         contentContainer.addView(gridRow1)
@@ -541,25 +505,10 @@ class MainActivity : Activity() {
                 bottomMargin = dp(12)
             }
         }
-        gridRow2.addView(createTileCard(
-            "Emails",
-            "Proton & Meta Form",
-            "#10B981"
-        ) {
-            protonSessionActive = true
-            currentMode = ScreenMode.PROTON_MAIL
-            renderScreen()
-        }.apply {
+        gridRow2.addView(createTileCard("Emails", "Proton & Meta Form", "#10B981", lockMsg).apply {
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = dp(5) }
         })
-        gridRow2.addView(createTileCard(
-            "Monitoring Tools",
-            "${monitoredAccounts.size} Accounts • ${monitoredReels.size} Reels",
-            "#F59E0B"
-        ) {
-            currentMode = ScreenMode.MONITORING
-            renderScreen()
-        }.apply {
+        gridRow2.addView(createTileCard("Text Generator", "25 Notice Templates", "#F59E0B", lockMsg).apply {
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { leftMargin = dp(5) }
         })
         contentContainer.addView(gridRow2)
@@ -570,7 +519,7 @@ class MainActivity : Activity() {
             }
         }
         keyCard.addView(TextView(this).apply {
-            text = if (isUnlocked) "Access Key Active ✓" else "Enter Access Key"
+            text = "Enter Access Key"
             setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(17f))
             setTypeface(typeface, Typeface.BOLD)
             setTextColor(primaryTextColor())
@@ -597,7 +546,7 @@ class MainActivity : Activity() {
             if (entered.length >= 4) {
                 isUnlocked = true
                 prefs.edit().putBoolean("unlocked", true).apply()
-                Toast.makeText(this, "Premium unlocked", Toast.LENGTH_SHORT).show()
+                currentMode = ScreenMode.MAIN_HUB
                 renderScreen()
             } else {
                 Toast.makeText(this, "Enter valid access key", Toast.LENGTH_SHORT).show()
@@ -606,39 +555,6 @@ class MainActivity : Activity() {
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         })
         contentContainer.addView(keyCard)
-
-        val hubCard = glassCard("#2563EB").apply {
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                bottomMargin = dp(12)
-            }
-        }
-        hubCard.addView(TextView(this).apply {
-            text = "Meta Copyright Strike"
-            setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(16f))
-            setTypeface(typeface, Typeface.BOLD)
-            setTextColor(primaryTextColor())
-        })
-        hubCard.addView(TextView(this).apply {
-            text = "Open Meta Copyright Form or generate 25 copyright notice templates."
-            setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(12.5f))
-            setTextColor(secondaryTextColor())
-            setPadding(0, dp(4), 0, dp(10))
-        })
-        val hubRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        hubRow.addView(actionBtn("Meta Copyright Form", "#2563EB") {
-            currentMode = ScreenMode.COPYRIGHT_FORM
-            renderScreen()
-        }.apply {
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = dp(6) }
-        })
-        hubRow.addView(actionBtn("Text Generator (25)", "#0E6E47") {
-            currentMode = ScreenMode.TEXT_GENERATOR
-            renderScreen()
-        }.apply {
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { leftMargin = dp(6) }
-        })
-        hubCard.addView(hubRow)
-        contentContainer.addView(hubCard)
 
         val detailsCard = glassCard().apply {
             attachSmoothPress(this) { showSupportDialog() }
@@ -656,6 +572,91 @@ class MainActivity : Activity() {
             setPadding(0, dp(4), 0, 0)
         })
         contentContainer.addView(detailsCard)
+    }
+
+    private fun renderMainHubScreen() {
+        contentContainer.removeAllViews()
+
+        val strikeCard = glassCard("#2563EB").apply {
+            setPadding(dp(16), dp(18), dp(16), dp(18))
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                bottomMargin = dp(14)
+            }
+            attachSmoothPress(this) {
+                currentMode = ScreenMode.COPYRIGHT_FORM
+                renderScreen()
+            }
+        }
+        val strikeRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val appleId = resources.getIdentifier("apple_logo", "drawable", packageName)
+        if (appleId != 0) {
+            strikeRow.addView(ImageView(this).apply {
+                setImageResource(appleId)
+                scaleType = ImageView.ScaleType.CENTER_CROP
+                layoutParams = LinearLayout.LayoutParams(dp(44), dp(44)).apply { rightMargin = dp(12) }
+            })
+        }
+        strikeRow.addView(TextView(this).apply {
+            text = "Meta Copyright Strike"
+            setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(17f))
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(primaryTextColor())
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        })
+        strikeRow.addView(TextView(this).apply {
+            text = "›"
+            setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(22f))
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(secondaryTextColor())
+        })
+        strikeCard.addView(strikeRow)
+        contentContainer.addView(strikeCard)
+
+        val hubRow1 = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                bottomMargin = dp(10)
+            }
+        }
+        hubRow1.addView(createTileCard("Email", "Proton Mail", "#8B5CF6") {
+            currentMode = ScreenMode.PROTON_MAIL
+            renderScreen()
+        }.apply {
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = dp(5) }
+        })
+        hubRow1.addView(createTileCard("Proxy", if (vpnConnected) "Connected" else "VPN & Nodes", "#0E6E47") {
+            currentMode = ScreenMode.VPN_PROXY
+            renderScreen()
+        }.apply {
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { leftMargin = dp(5) }
+        })
+        contentContainer.addView(hubRow1)
+
+        val hubRow2 = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                bottomMargin = dp(12)
+            }
+        }
+        hubRow2.addView(createTileCard("Text Generator", "${copyrightTemplates.size} Notice Templates", "#2563EB") {
+            currentMode = ScreenMode.TEXT_GENERATOR
+            renderScreen()
+        }.apply {
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        })
+        contentContainer.addView(hubRow2)
+
+        contentContainer.addView(pillBtn("Lock / Gate View", "#94A3B8") {
+            isUnlocked = false
+            prefs.edit().putBoolean("unlocked", false).apply()
+            currentMode = ScreenMode.GATE
+            renderScreen()
+        }.apply {
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(38))
+        })
     }
 
     private fun renderPaymentScreen() {
@@ -728,7 +729,6 @@ class MainActivity : Activity() {
         }
         card.addView(utrInput)
         card.addView(mailInput)
-
         card.addView(actionBtn("➤  Submit Payment Request", "#0E6E47") {
             val utr = utrInput.text.toString().trim()
             val email = mailInput.text.toString().trim()
@@ -755,7 +755,7 @@ class MainActivity : Activity() {
         })
         contentContainer.addView(card)
     }
-    
+
     private fun saveQrDrawableToDownloads(): Boolean {
         val id = resources.getIdentifier("qr_payment", "drawable", packageName)
         if (id == 0) return false
@@ -775,12 +775,35 @@ class MainActivity : Activity() {
         settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true
+            databaseEnabled = true
+            allowFileAccess = true
+            allowContentAccess = true
+            setSupportMultipleWindows(true)
+            javaScriptCanOpenWindowsAutomatically = true
             loadWithOverviewMode = true
             useWideViewPort = true
             mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+            userAgentString = "Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36"
         }
-        CookieManager.getInstance().setAcceptCookie(true)
-        webChromeClient = WebChromeClient()
+        CookieManager.getInstance().apply {
+            setAcceptCookie(true)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                setAcceptThirdPartyCookies(this@apply, true)
+            }
+        }
+        webChromeClient = object : WebChromeClient() {
+            override fun onCreateWindow(
+                view: WebView?,
+                isDialog: Boolean,
+                isUserGesture: Boolean,
+                resultMsg: Message?
+            ): Boolean {
+                val transport = resultMsg?.obj as? WebView.WebViewTransport ?: return false
+                transport.webView = view
+                resultMsg.sendToTarget()
+                return true
+            }
+        }
         webViewClient = object : WebViewClient() {
             @Deprecated("Deprecated in Java")
             override fun shouldOverrideUrlLoading(view: WebView?, u: String?): Boolean {
@@ -789,7 +812,7 @@ class MainActivity : Activity() {
                     startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(u)))
                     true
                 } catch (_: Exception) {
-                    false
+                    true
                 }
             }
         }
@@ -814,156 +837,6 @@ class MainActivity : Activity() {
             stageFrame.addView(protonMailWebView, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         }
         protonMailWebView?.visibility = View.VISIBLE
-    }
-
-    private fun renderMonitoringScreen() {
-        contentContainer.removeAllViews()
-
-        val headerCard = glassCard("#10B981").apply {
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                bottomMargin = dp(10)
-            }
-        }
-        headerCard.addView(TextView(this).apply {
-            text = "Instagram Monitor"
-            setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(18f))
-            setTypeface(typeface, Typeface.BOLD)
-            setTextColor(primaryTextColor())
-        })
-        headerCard.addView(TextView(this).apply {
-            text = "•  Auto Check Every 5 Minutes"
-            setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(12.5f))
-            setTextColor(Color.parseColor("#16A34A"))
-            setPadding(0, dp(2), 0, 0)
-        })
-        contentContainer.addView(headerCard)
-
-        val statsRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                bottomMargin = dp(10)
-            }
-        }
-        val accCard = glassCard().apply {
-            setPadding(dp(12), dp(12), dp(12), dp(12))
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = dp(5) }
-        }
-        accCard.addView(TextView(this).apply {
-            text = "${monitoredAccounts.size}  Accounts"
-            setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(16f))
-            setTypeface(typeface, Typeface.BOLD)
-            setTextColor(primaryTextColor())
-        })
-        accCard.addView(TextView(this).apply {
-            text = "• Active   • Unavailable"
-            setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(11.5f))
-            setTextColor(secondaryTextColor())
-        })
-
-        val reelCard = glassCard().apply {
-            setPadding(dp(12), dp(12), dp(12), dp(12))
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { leftMargin = dp(5) }
-        }
-        reelCard.addView(TextView(this).apply {
-            text = "${monitoredReels.size}  Reels"
-            setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(16f))
-            setTypeface(typeface, Typeface.BOLD)
-            setTextColor(primaryTextColor())
-        })
-        reelCard.addView(TextView(this).apply {
-            text = "• Available   • Unavailable"
-            setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(11.5f))
-            setTextColor(secondaryTextColor())
-        })
-        statsRow.addView(accCard)
-        statsRow.addView(reelCard)
-        contentContainer.addView(statsRow)
-
-        val addCard = glassCard("#0E6E47").apply {
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                bottomMargin = dp(10)
-            }
-        }
-        val handleInput = EditText(this).apply {
-            hint = "+  Add Instagram Username"
-            setTextColor(primaryTextColor())
-            setHintTextColor(secondaryTextColor())
-            background = pillBg(if (isDarkTheme) "#991E293B" else "#EEF2F7", 14f, "#5594A3B8")
-            setPadding(dp(14), dp(10), dp(14), dp(10))
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                bottomMargin = dp(8)
-            }
-        }
-        addCard.addView(handleInput)
-        addCard.addView(actionBtn("Add to Monitor", "#0E6E47") {
-            val raw = handleInput.text.toString().trim()
-            if (raw.isNotEmpty()) {
-                if (monitoringTabAccounts) {
-                    val handle = if (raw.startsWith("@")) raw else "@$raw"
-                    monitoredAccounts.add(0, Triple(handle, "Active", "Just now"))
-                } else {
-                    monitoredReels.add(0, Triple(raw, "Available", "Just now"))
-                }
-                renderScreen()
-            }
-        })
-        contentContainer.addView(addCard)
-
-        val switchRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                bottomMargin = dp(10)
-            }
-        }
-        switchRow.addView(pillBtn("Accounts", if (monitoringTabAccounts) "#0E6E47" else "#94A3B8") {
-            monitoringTabAccounts = true
-            renderScreen()
-        }.apply {
-            if (monitoringTabAccounts) setTextColor(Color.WHITE)
-            layoutParams = LinearLayout.LayoutParams(0, dp(40), 1f).apply { rightMargin = dp(5) }
-        })
-        switchRow.addView(pillBtn("Reels", if (!monitoringTabAccounts) "#0E6E47" else "#94A3B8") {
-            monitoringTabAccounts = false
-            renderScreen()
-        }.apply {
-            if (!monitoringTabAccounts) setTextColor(Color.WHITE)
-            layoutParams = LinearLayout.LayoutParams(0, dp(40), 1f).apply { leftMargin = dp(5) }
-        })
-        contentContainer.addView(switchRow)
-
-        val listCard = glassCard().apply {
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                bottomMargin = dp(10)
-            }
-        }
-        if (monitoringTabAccounts) {
-            for ((acc, status, checkedAt) in monitoredAccounts) {
-                listCard.addView(TextView(this).apply {
-                    text = "$acc  •  $status • Last checked: $checkedAt"
-                    setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(13.5f))
-                    setTextColor(primaryTextColor())
-                    setPadding(0, dp(6), 0, dp(6))
-                })
-            }
-        } else {
-            for ((reelUrl, status, checkedAt) in monitoredReels) {
-                listCard.addView(TextView(this).apply {
-                    text = "$reelUrl  •  $status • Last checked: $checkedAt"
-                    setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(13.5f))
-                    setTextColor(primaryTextColor())
-                    setPadding(0, dp(6), 0, dp(6))
-                })
-            }
-        }
-        contentContainer.addView(listCard)
-
-        val noteCard = glassCard()
-        noteCard.addView(TextView(this).apply {
-            text = "ⓘ  Note: Instagram monitoring is based on public availability and may not detect all ban events."
-            setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(12f))
-            setTextColor(secondaryTextColor())
-        })
-        contentContainer.addView(noteCard)
     }
 
     private fun renderVpnProxyScreen() {
@@ -1064,3 +937,5 @@ class MainActivity : Activity() {
         contentContainer.addView(card)
     }
 }
+
+        
