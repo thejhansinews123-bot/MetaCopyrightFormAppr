@@ -575,4 +575,456 @@ class MainActivity : Activity() {
             cm.activeNetworkInfo?.isConnected == true
         }
     }
+
+    private fun attachSmoothPress(target: View, onAction: () -> Unit) {
+        target.isClickable = true
+        target.isFocusable = true
+        target.setOnTouchListener { v, event ->
+            when (event.action) {
+                android.view.MotionEvent.ACTION_DOWN -> {
+                    v.animate()
+                        .scaleX(0.965f)
+                        .scaleY(0.965f)
+                        .alpha(0.92f)
+                        .setDuration(90)
+                        .setInterpolator(android.view.animation.DecelerateInterpolator())
+                        .start()
+                }
+                android.view.MotionEvent.ACTION_UP -> {
+                    v.animate()
+                        .scaleX(1f)
+                        .scaleY(1f)
+                        .alpha(1f)
+                        .setDuration(150)
+                        .setInterpolator(android.view.animation.OvershootInterpolator(1.3f))
+                        .start()
+                    v.performClick()
+                    onAction()
+                }
+                android.view.MotionEvent.ACTION_CANCEL -> {
+                    v.animate()
+                        .scaleX(1f)
+                        .scaleY(1f)
+                        .alpha(1f)
+                        .setDuration(140)
+                        .setInterpolator(android.view.animation.DecelerateInterpolator())
+                        .start()
+                }
+            }
+            true
+        }
+    }
+
+    private fun buildGateScreenUI() {
+        bodyCol.removeAllViews()
+
+        val planCard = glassCard(24f).apply {
+            setPadding(dp(18), dp(18), dp(18), dp(18))
+        }
+        val rowTop = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val leftCol = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        val badge = TextView(this).apply {
+            text = "👑  Premium Plan"
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(Color.parseColor("#3E2700"))
+            background = pillBg("#F6D06F", 999f)
+            setPadding(dp(12), dp(5), dp(12), dp(5))
+        }
+        val priceTv = TextView(this).apply {
+            text = "₹359"
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 30f)
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(primaryText())
+            setPadding(0, dp(8), 0, 0)
+        }
+        val subTv = TextView(this).apply {
+            text = "Unlock Premium Features"
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            setTextColor(secondaryText())
+            setPadding(0, dp(2), 0, 0)
+        }
+        leftCol.addView(badge)
+        leftCol.addView(priceTv)
+        leftCol.addView(subTv)
+
+        val subBtn = TextView(this).apply {
+            text = "Subscribe Now  →"
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(Color.WHITE)
+            background = pillBg("#0E6E47", 999f)
+            setPadding(dp(18), dp(12), dp(18), dp(12))
+        }
+        attachSmoothPress(subBtn) {
+            screen = Screen.PAYMENT
+            render()
+        }
+
+        rowTop.addView(leftCol)
+        rowTop.addView(subBtn)
+        planCard.addView(rowTop)
+        bodyCol.addView(planCard)
+    }
+
+        val keyCard = glassCard(24f).apply {
+            setPadding(dp(18), dp(18), dp(18), dp(18))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(14) }
+        }
+        val keyTitle = TextView(this).apply {
+            text = "Enter Access Key"
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(primaryText())
+        }
+        val keyInput = EditText(this).apply {
+            hint = "Enter your access key"
+            setTextColor(primaryText())
+            setHintTextColor(secondaryText())
+            background = pillBg(if (isDark) "#1A2234" else "#F2F6FA", 16f)
+            setPadding(dp(16), dp(14), dp(16), dp(14))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(12) }
+        }
+        val loginBtn = TextView(this).apply {
+            text = "→  Login"
+            gravity = Gravity.CENTER
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15.5f)
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(Color.WHITE)
+            background = pillBg("#0E6E47", 999f)
+            setPadding(dp(18), dp(14), dp(18), dp(14))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(12) }
+        }
+        attachSmoothPress(loginBtn) {
+            tryUnlockWithKey(keyInput.text.toString())
+        }
+        keyCard.addView(keyTitle)
+        keyCard.addView(keyInput)
+        keyCard.addView(loginBtn)
+        bodyCol.addView(keyCard)
+}
+
+    private fun buildPaymentUI() {
+        bodyCol.removeAllViews()
+
+        val card = glassCard(24f).apply {
+            setPadding(dp(18), dp(18), dp(18), dp(18))
+        }
+        val titleTv = TextView(this).apply {
+            text = "Pay & Get Access Key"
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 19f)
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(primaryText())
+        }
+        val qrId = resources.getIdentifier("qr_payment", "drawable", packageName)
+        val qrView = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            if (qrId != 0) setImageResource(qrId)
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(220)
+            ).apply { topMargin = dp(14) }
+        }
+        val mailTv = TextView(this).apply {
+            text = "mail at eduaughjk@proton.me for access key with payment ss and transaction I'd"
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            setTextColor(primaryText())
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(14) }
+        }
+        val timeTv = TextView(this).apply {
+            text = "within 1-48 hour you will get your access key"
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
+            setTextColor(secondaryText())
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(8) }
+        }
+        val backBtn = TextView(this).apply {
+            text = "←  Back to Key Login"
+            gravity = Gravity.CENTER
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f)
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(Color.WHITE)
+            background = pillBg("#0E6E47", 999f)
+            setPadding(dp(16), dp(12), dp(16), dp(12))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(16) }
+        }
+        attachSmoothPress(backBtn) {
+            screen = Screen.GATE
+            render()
+        }
+
+        card.addView(titleTv)
+        card.addView(qrView)
+        card.addView(mailTv)
+        card.addView(timeTv)
+        card.addView(backBtn)
+        bodyCol.addView(card)
+    }
+    
+    private fun buildMainHubUI() {
+        bodyCol.removeAllViews()
+
+        val metaCard = glassCard(24f).apply {
+            setPadding(dp(18), dp(18), dp(18), dp(18))
+        }
+        val metaTitle = TextView(this).apply {
+            text = "Meta Copyright"
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(primaryText())
+        }
+        val metaSub = TextView(this).apply {
+            text = "Open copyright request & form portal"
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
+            setTextColor(secondaryText())
+            setPadding(0, dp(4), 0, dp(12))
+        }
+        val metaBtn = TextView(this).apply {
+            text = "Open Meta Copyright  →"
+            gravity = Gravity.CENTER
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(Color.WHITE)
+            background = pillBg("#0E6E47", 999f)
+            setPadding(dp(16), dp(12), dp(16), dp(12))
+        }
+        attachSmoothPress(metaBtn) {
+            screen = Screen.META_WEB
+            render()
+        }
+        metaCard.addView(metaTitle)
+        metaCard.addView(metaSub)
+        metaCard.addView(metaBtn)
+        bodyCol.addView(metaCard)
+
+        val protonCard = glassCard(24f).apply {
+            setPadding(dp(18), dp(18), dp(18), dp(18))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(14) }
+        }
+        val protonTitle = TextView(this).apply {
+            text = "Proton Mail"
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(primaryText())
+        }
+        val protonSub = TextView(this).apply {
+            text = "Create or sign in to Proton Mail"
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
+            setTextColor(secondaryText())
+            setPadding(0, dp(4), 0, dp(12))
+        }
+        val protonBtn = TextView(this).apply {
+            text = "Open Proton Mail  →"
+            gravity = Gravity.CENTER
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(Color.WHITE)
+            background = pillBg("#0E6E47", 999f)
+            setPadding(dp(16), dp(12), dp(16), dp(12))
+        }
+        attachSmoothPress(protonBtn) {
+            screen = Screen.PROTON_WEB
+            render()
+        }
+        protonCard.addView(protonTitle)
+        protonCard.addView(protonSub)
+        protonCard.addView(protonBtn)
+        bodyCol.addView(protonCard)
+    }
+    
+    private fun buildTextGeneratorUI() {
+        val templates = mutableListOf(
+            "This user has copied my original reel from YouTube and uploaded it to Facebook without my permission. I created this video myself and hold full ownership rights over it. I am the authorised user of this content and never gave consent for reposting on another platform. Please review this report and remove the unauthorized copy.",
+            "Someone has downloaded my reel from YouTube and reposted it on Facebook claiming or presenting it as their own without authorization. This content belongs strictly to me as its original creator. I am the authorised user with complete rights to manage and distribute this video. Kindly take appropriate action and take down the copied post.",
+            "This account has taken my original reel originally published on YouTube and shared it onto Facebook without asking me. I am the rightful creator and authorised user of this work. No license or permission was granted to repost my video on Facebook or any external page. Please remove this infringing content promptly.",
+            "An unauthorized user copied my video reel from YouTube and uploaded it to Facebook without my approval. Every clip, edit, and frame in this reel belongs to me as the original creator. I am the authorised user of this content and request immediate removal of this copied upload from the platform.",
+            "This Facebook post contains my original reel that was originally posted on YouTube without any permission from me. I am the genuine creator and authorised user of this material. Copying and reuploading my work to another platform violates my rights. Please review my claim and remove the unauthorized video.",
+            "This individual has copied my reel from YouTube and reuploaded it on Facebook without authorization. I am the sole creator and authorised user who owns the rights to this content. I have not permitted anyone to reuse or repost my reel elsewhere. Please take action and delete this duplicate post.",
+            "Someone copied my original reel from YouTube and posted it on Facebook without my consent. I am the legitimate creator and authorised user of this content, and this upload infringes upon my rights. Please verify this report and remove the copied reel from Facebook as soon as possible.",
+            "This user took my reel from YouTube and published it on Facebook without permission. As the original creator and authorised user, I hold full rights over this video. Unauthorized cross-posting of my work is not allowed. Kindly review this submission and remove the copied content.",
+            "My original reel from YouTube has been copied and uploaded to Facebook by this user without my permission. I am the authorised user and rightful owner of this content. Please take down this unauthorized copy and protect my original work from further misuse on your platform.",
+            "This account copied my reel from YouTube and shared it on Facebook without any authorization from me. I am the original creator and authorised user of this video. Because I never allowed reposting on Facebook, please review this claim and remove the infringing post.",
+            "Someone downloaded my reel from YouTube and uploaded it to Facebook without my consent. I am the authorised user and original owner of this content. This repost infringes my rights as a creator. Please take action and remove the copied reel immediately.",
+            "This user has copied my original video reel from YouTube to Facebook without permission. I am the authorised user and sole creator of this content, and I did not authorize this upload. Please review my copyright report and take down the unauthorized video.",
+            "My original reel from YouTube was copied and posted on Facebook without my approval. I am the authorised user of this content and hold full ownership rights. Unauthorized reuploading of my work should not remain live. Please remove this copied post."
+        )
+        templates.addAll(
+            listOf(
+                "This user has copied my original reel from YouTube and posted it on Facebook without my permission. I am the authorised user of this content and hold full ownership rights. Unauthorized reuploading of my work should not remain live. Please remove this copied post.",
+                "This account copied my original reel from YouTube and uploaded it to Facebook without asking me. I am the creator and authorised user who owns all rights to this video. No permission was granted for reposting on Facebook. Please take action and remove this infringing copy.",
+                "Someone took my reel originally published on YouTube and shared it on Facebook without my consent. I am the authorised user and rightful owner of this content. Copying my work to another platform violates my rights. Please review this report and delete the copied video.",
+                "This user downloaded my reel from YouTube and uploaded it to Facebook without my permission. I am the sole creator and authorised user of this material. I never gave permission for this repost. Kindly review my copyright claim and remove the unauthorized post.",
+                "My original reel from YouTube has been copied and shared on Facebook without authorization. I am the authorised user of this content and hold complete rights over it. Please take down this unauthorized copy and prevent further misuse of my original reel.",
+                "This account has copied my reel from YouTube and posted it on Facebook without my approval. I am the original creator and authorised user of this video. Unauthorized cross-posting of my content is not allowed. Please remove this copied reel from Facebook.",
+                "Someone copied my video reel from YouTube and uploaded it to Facebook without my permission. I am the authorised user and legitimate owner of this content. This duplicate post infringes my creator rights. Please review and take down the unauthorized upload.",
+                "This user took my original reel from YouTube and reuploaded it on Facebook without permission. I am the authorised user and creator who holds full rights over this content. I have not authorized this upload. Please remove the copied post promptly.",
+                "My original reel from YouTube was copied and shared on Facebook without any permission from me. I am the authorised user of this content and own the rights to this video. Please take action and remove this unauthorized copy from the platform.",
+                "This account copied my reel from YouTube and uploaded it to Facebook without my consent. I am the authorised user and original creator of this video. Unauthorized reposting infringes my rights. Please review my submission and delete the copied video.",
+                "Someone has copied my reel from YouTube and posted it on Facebook without my authorization. I am the authorised user and rightful owner of this content. I never granted permission to repost my video there. Please remove this copied reel immediately.",
+                "This user has copied my original reel from YouTube to Facebook without my permission. I am the authorised user of this content and hold full ownership rights. Please take down this unauthorized copy and protect my original content on your platform."
+            )
+        )
+
+        var idx = 0
+
+        val card = glassCard(24f).apply {
+            setPadding(dp(18), dp(18), dp(18), dp(18))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(14) }
+        }
+
+        val titleTv = TextView(this).apply {
+            text = "Copyright Text Generator (${templates.size} Texts)"
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(primaryText())
+        }
+
+        val textBox = TextView(this).apply {
+            text = templates[idx]
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            setTextColor(primaryText())
+            background = pillBg(if (isDark) "#141C2B" else "#EEF3F8", 16f)
+            setPadding(dp(14), dp(14), dp(14), dp(14))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(12) }
+        }
+
+        val nextBtn = TextView(this).apply {
+            text = "Next Text"
+            gravity = Gravity.CENTER
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(primaryText())
+            background = pillBg(if (isDark) "#1E293B" else "#DCE6F2", 999f)
+            setPadding(dp(16), dp(12), dp(16), dp(12))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(12) }
+        }
+
+        val copyBtn = TextView(this).apply {
+            text = "Copy Text"
+            gravity = Gravity.CENTER
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f)
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(Color.WHITE)
+            background = pillBg("#0E6E47", 999f)
+            setPadding(dp(16), dp(12), dp(16), dp(12))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(10) }
+        }
+
+        attachSmoothPress(nextBtn) {
+            idx = (idx + 1) % templates.size
+            textBox.text = templates[idx]
+            copyBtn.text = "Copy Text"
+        }
+
+        attachSmoothPress(copyBtn) {
+            val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            cm.setPrimaryClip(ClipData.newPlainText("Copyright Text", textBox.text.toString()))
+            copyBtn.text = "Copied!"
+        }
+
+        card.addView(titleTv)
+        card.addView(textBox)
+        card.addView(nextBtn)
+        card.addView(copyBtn)
+        bodyCol.addView(card)
+    }
+
+    private fun buildWebViewUI(url: String, titleText: String) {
+        bodyCol.removeAllViews()
+
+        val barCard = glassCard(20f).apply {
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+        }
+        val barRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val backBtn = TextView(this).apply {
+            text = "←  Back"
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(Color.WHITE)
+            background = pillBg("#0E6E47", 999f)
+            setPadding(dp(14), dp(8), dp(14), dp(8))
+        }
+        attachSmoothPress(backBtn) {
+            screen = Screen.HUB
+            render()
+        }
+        val titleTv = TextView(this).apply {
+            text = titleText
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15.5f)
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(primaryText())
+            setPadding(dp(12), 0, 0, 0)
+            layoutParams = LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
+            )
+        }
+        barRow.addView(backBtn)
+        barRow.addView(titleTv)
+        barCard.addView(barRow)
+        bodyCol.addView(barCard)
+
+        val webCard = glassCard(20f).apply {
+            setPadding(dp(6), dp(6), dp(6), dp(6))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(520)
+            ).apply { topMargin = dp(12) }
+        }
+        val webView = WebView(this).apply {
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            webViewClient = WebViewClient()
+            loadUrl(url)
+        }
+        webCard.addView(webView)
+        bodyCol.addView(webCard)
+    }
+        private fun render() {
+        when (screen) {
+            Screen.GATE -> buildGateScreenUI()
+            Screen.PAYMENT -> buildPaymentUI()
+            Screen.HUB -> {
+                buildMainHubUI()
+                buildTextGeneratorUI()
+            }
+            Screen.META_WEB -> buildWebViewUI(
+                "https://www.facebook.com/help/contact/208282075874130",
+                "Meta Copyright"
+            )
+            Screen.PROTON_WEB -> buildWebViewUI(
+                "https://account.proton.me/login",
+                "Proton Mail"
+            )
+        }
+        }
+        
+
 }
