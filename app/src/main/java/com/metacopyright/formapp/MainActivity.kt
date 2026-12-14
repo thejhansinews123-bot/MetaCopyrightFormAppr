@@ -6,17 +6,9 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
-import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.ColorFilter
-import android.graphics.LinearGradient
-import android.graphics.Paint
-import android.graphics.Path
-import android.graphics.PixelFormat
-import android.graphics.Shader
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
-import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
@@ -53,24 +45,12 @@ class MainActivity : Activity() {
     }
 
     private enum class ScreenMode {
-        HOME,
-        PAYMENT,
-        COPYRIGHT_FORM,
-        PROTON_MAIL,
-        MONITORING,
-        VPN_PROXY
+        HOME, PAYMENT, COPYRIGHT_FORM, PROTON_MAIL, MONITORING, VPN_PROXY
     }
 
     private val bgImages = listOf(
-        "day_mountain",
-        "night_castle",
-        "castle_bg",
-        "metacopyright_logo",
-        "apple_logo",
-        "payment_car",
-        "qr_payment",
-        "monitor_dark_bg",
-        "purple_lambo"
+        "day_mountain", "night_castle", "castle_bg", "metacopyright_logo",
+        "apple_logo", "payment_car", "qr_payment", "monitor_dark_bg", "purple_lambo"
     )
 
     private var bgIndex = 0
@@ -86,10 +66,8 @@ class MainActivity : Activity() {
         getSharedPreferences("metacopyright_studio_prefs", Context.MODE_PRIVATE)
     }
 
-    private lateinit var rootLayout: FrameLayout
     private lateinit var bgImageView: ImageView
     private lateinit var bgScrimView: View
-    private lateinit var mainVerticalShell: LinearLayout
     private lateinit var topBarHost: LinearLayout
     private lateinit var stageFrame: FrameLayout
     private lateinit var nativeScrollView: ScrollView
@@ -106,7 +84,6 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
         bgIndex = prefs.getInt("bg_index", 0).coerceIn(0, bgImages.lastIndex)
         isDarkTheme = prefs.getBoolean("dark_theme", false)
         vpnConnected = prefs.getBoolean("vpn_connected", false)
@@ -119,107 +96,45 @@ class MainActivity : Activity() {
             window.navigationBarColor = Color.parseColor("#0F172A")
         }
 
-        rootLayout = FrameLayout(this).apply {
-            layoutParams = ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
-            )
-        }
+        val rootLayout = FrameLayout(this)
+        bgImageView = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
+        bgScrimView = View(this)
 
-        bgImageView = ImageView(this).apply {
-            layoutParams = FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
-            )
-            scaleType = ImageView.ScaleType.CENTER_CROP
-        }
-
-        bgScrimView = View(this).apply {
-            layoutParams = FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
-            )
-        }
-
-        mainVerticalShell = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutParams = FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
-            )
-        }
-
+        val shell = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         topBarHost = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(12), dp(10), dp(12), dp(6))
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            )
         }
-
         stageFrame = FrameLayout(this).apply {
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                0,
-                1f
-            )
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
         }
-
         nativeScrollView = ScrollView(this).apply {
-            layoutParams = FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
-            )
             isFillViewport = true
             setPadding(dp(14), dp(6), dp(14), dp(24))
         }
-
-        contentContainer = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            )
-        }
+        contentContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
 
         nativeScrollView.addView(contentContainer)
         stageFrame.addView(nativeScrollView)
-        mainVerticalShell.addView(topBarHost)
-        mainVerticalShell.addView(stageFrame)
-        rootLayout.addView(bgImageView)
-        rootLayout.addView(bgScrimView)
-        rootLayout.addView(mainVerticalShell)
+        shell.addView(topBarHost)
+        shell.addView(stageFrame)
+        rootLayout.addView(bgImageView, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        rootLayout.addView(bgScrimView, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        rootLayout.addView(shell, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         setContentView(rootLayout)
-
         renderScreen()
     }
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
         when (currentMode) {
-            ScreenMode.COPYRIGHT_FORM -> {
-                if (metaFormWebView?.canGoBack() == true) metaFormWebView?.goBack()
-                else {
-                    currentMode = ScreenMode.HOME
-                    renderScreen()
-                }
-            }
-            ScreenMode.PROTON_MAIL -> {
-                if (protonMailWebView?.canGoBack() == true) protonMailWebView?.goBack()
-                else {
-                    currentMode = ScreenMode.HOME
-                    renderScreen()
-                }
-            }
+            ScreenMode.COPYRIGHT_FORM -> if (metaFormWebView?.canGoBack() == true) metaFormWebView?.goBack() else goHome()
+            ScreenMode.PROTON_MAIL -> if (protonMailWebView?.canGoBack() == true) protonMailWebView?.goBack() else goHome()
             ScreenMode.HOME -> {
                 @Suppress("DEPRECATION")
                 super.onBackPressed()
             }
-            else -> {
-                currentMode = ScreenMode.HOME
-                renderScreen()
-            }
+            else -> goHome()
         }
     }
 
@@ -229,189 +144,97 @@ class MainActivity : Activity() {
         super.onDestroy()
     }
 
-    private fun dp(value: Int): Int = TypedValue.applyDimension(
-        TypedValue.COMPLEX_UNIT_DIP, value.toFloat(), resources.displayMetrics
+    private fun goHome() {
+        currentMode = ScreenMode.HOME
+        renderScreen()
+    }
+
+    private fun dp(v: Int): Int = TypedValue.applyDimension(
+        TypedValue.COMPLEX_UNIT_DIP, v.toFloat(), resources.displayMetrics
     ).toInt()
 
-    private fun sp(value: Float): Float = TypedValue.applyDimension(
-        TypedValue.COMPLEX_UNIT_SP, value, resources.displayMetrics
+    private fun sp(v: Float): Float = TypedValue.applyDimension(
+        TypedValue.COMPLEX_UNIT_SP, v, resources.displayMetrics
     )
-
-    private fun createBrandLogoDrawable(): Drawable = object : Drawable() {
-        override fun draw(canvas: Canvas) {
-            val w = bounds.width().toFloat()
-            val h = bounds.height().toFloat()
-            if (w <= 0f || h <= 0f) return
-
-            val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                shader = LinearGradient(
-                    0f, 0f, w, h,
-                    intArrayOf(Color.parseColor("#F1F5F9"), Color.parseColor("#CBD5E1"), Color.parseColor("#94A3B8")),
-                    null,
-                    Shader.TileMode.CLAMP
-                )
-            }
-            canvas.drawRoundRect(0f, 0f, w, h, w * 0.28f, h * 0.28f, bgPaint)
-
-            val cx = w * 0.5f
-            val cy = h * 0.54f
-            val rx = w * 0.26f
-            val ry = h * 0.25f
-
-            val bodyPath = Path().apply { addOval(cx - rx, cy - ry, cx + rx, cy + ry, Path.Direction.CW) }
-            val bodyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                shader = LinearGradient(
-                    cx - rx, cy - ry, cx + rx, cy + ry,
-                    intArrayOf(Color.parseColor("#1E293B"), Color.parseColor("#475569"), Color.parseColor("#E2E8F0"), Color.parseColor("#0F172A")),
-                    null,
-                    Shader.TileMode.CLAMP
-                )
-            }
-            canvas.drawPath(bodyPath, bodyPaint)
-
-            val prismPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                style = Paint.Style.STROKE
-                strokeWidth = (w * 0.045f).coerceAtLeast(1.5f)
-                shader = LinearGradient(
-                    cx - rx, cy - ry, cx + rx, cy + ry,
-                    intArrayOf(Color.parseColor("#38BDF8"), Color.parseColor("#F97316"), Color.parseColor("#A855F7")),
-                    null,
-                    Shader.TileMode.CLAMP
-                )
-            }
-            canvas.drawArc(cx - rx * 0.85f, cy - ry * 0.85f, cx + rx * 0.85f, cy + ry * 0.85f, 215f, 110f, false, prismPaint)
-
-            val leafPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#0F172A") }
-            canvas.drawOval(cx + w * 0.02f, h * 0.14f, cx + w * 0.17f, h * 0.29f, leafPaint)
-        }
-
-        override fun setAlpha(alpha: Int) {}
-        override fun setColorFilter(colorFilter: ColorFilter?) {}
-        @Deprecated("Deprecated in Java")
-        override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
-    }
-
-    private fun resolveBrandLogoDrawable(): Drawable {
-        val names = listOf("metacopyright_logo", "app_logo", "logo", "apple_logo")
-        for (name in names) {
-            val id = resources.getIdentifier(name, "drawable", packageName)
-            if (id != 0) {
-                @Suppress("DEPRECATION")
-                val d = resources.getDrawable(id)
-                if (d != null) return d
-            }
-        }
-        return createBrandLogoDrawable()
-    }
-
-    private fun applyBackgroundAndScrim() {
-        val resId = resources.getIdentifier(bgImages[bgIndex], "drawable", packageName)
-        if (resId != 0) bgImageView.setImageResource(resId)
-        else bgImageView.setImageDrawable(ColorDrawable(Color.parseColor(if (isDarkTheme) "#090D16" else "#DCE8F5")))
-        bgScrimView.setBackgroundColor(Color.parseColor(if (isDarkTheme) "#99050811" else "#59E6F2EE"))
-    }
 
     private fun primaryTextColor(): Int = Color.parseColor(if (isDarkTheme) "#F8FAFC" else "#0F172A")
     private fun secondaryTextColor(): Int = Color.parseColor(if (isDarkTheme) "#CBD5E1" else "#475569")
 
-    private fun glassCard(cornerDp: Int = 18, padH: Int = 16, padV: Int = 16, accentHex: String? = null): LinearLayout =
-        LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(padH), dp(padV), dp(padH), dp(padV))
-            background = GradientDrawable().apply {
-                cornerRadius = dp(cornerDp).toFloat()
-                setColor(Color.parseColor(if (isDarkTheme) "#CC111827" else "#D9FFFFFF"))
-                val strokeCol = when {
-                    accentHex != null -> accentHex
-                    isDarkTheme -> "#44FFFFFF"
-                    else -> "#99FFFFFF"
-                }
-                setStroke(dp(1), Color.parseColor(strokeCol))
-            }
-        }
+    private fun applyBackgroundAndScrim() {
+        val id = resources.getIdentifier(bgImages[bgIndex], "drawable", packageName)
+        if (id != 0) bgImageView.setImageResource(id)
+        else bgImageView.setImageDrawable(ColorDrawable(Color.parseColor(if (isDarkTheme) "#090D16" else "#DCE8F5")))
+        bgScrimView.setBackgroundColor(Color.parseColor(if (isDarkTheme) "#99050811" else "#59E6F2EE"))
+    }
 
-    private fun liquidGlassPillButton(label: String, tintHex: String = "#16A34A", textHex: String? = null, onClick: () -> Unit): Button =
-        Button(this).apply {
-            text = label
-            setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(12.5f))
-            setTypeface(typeface, Typeface.BOLD)
-            isAllCaps = false
-            setTextColor(Color.parseColor(textHex ?: if (isDarkTheme) "#F8FAFC" else "#0F172A"))
-            background = GradientDrawable().apply {
-                cornerRadius = dp(20).toFloat()
-                setColor(Color.parseColor(if (isDarkTheme) "#B81E293B" else "#D9FFFFFF"))
-                setStroke(dp(1), Color.parseColor(tintHex))
-            }
-            setPadding(dp(14), dp(7), dp(14), dp(7))
-            setOnClickListener { onClick() }
+    private fun glassCard(accentHex: String? = null): LinearLayout = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(16), dp(16), dp(16), dp(16))
+        background = GradientDrawable().apply {
+            cornerRadius = dp(18).toFloat()
+            setColor(Color.parseColor(if (isDarkTheme) "#CC111827" else "#D9FFFFFF"))
+            setStroke(dp(1), Color.parseColor(accentHex ?: if (isDarkTheme) "#44FFFFFF" else "#99FFFFFF"))
         }
+    }
 
-    private fun solidActionButton(label: String, bgHex: String, textHex: String = "#FFFFFF", onClick: () -> Unit): Button =
-        Button(this).apply {
-            text = label
-            setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(13.5f))
-            setTypeface(typeface, Typeface.BOLD)
-            isAllCaps = false
-            setTextColor(Color.parseColor(textHex))
-            background = GradientDrawable().apply {
-                cornerRadius = dp(14).toFloat()
-                setColor(Color.parseColor(bgHex))
-                setStroke(dp(1), Color.parseColor("#44FFFFFF"))
-            }
-            setPadding(dp(14), dp(10), dp(14), dp(10))
-            setOnClickListener { onClick() }
+    private fun pillBtn(label: String, tintHex: String, onClick: () -> Unit): Button = Button(this).apply {
+        text = label
+        setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(12.5f))
+        setTypeface(typeface, Typeface.BOLD)
+        isAllCaps = false
+        setTextColor(primaryTextColor())
+        background = GradientDrawable().apply {
+            cornerRadius = dp(20).toFloat()
+            setColor(Color.parseColor(if (isDarkTheme) "#B81E293B" else "#D9FFFFFF"))
+            setStroke(dp(1), Color.parseColor(tintHex))
         }
+        setPadding(dp(14), dp(7), dp(14), dp(7))
+        setOnClickListener { onClick() }
+    }
+
+    private fun actionBtn(label: String, bgHex: String, onClick: () -> Unit): Button = Button(this).apply {
+        text = label
+        setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(13.5f))
+        setTypeface(typeface, Typeface.BOLD)
+        isAllCaps = false
+        setTextColor(Color.WHITE)
+        background = GradientDrawable().apply {
+            cornerRadius = dp(14).toFloat()
+            setColor(Color.parseColor(bgHex))
+            setStroke(dp(1), Color.parseColor("#44FFFFFF"))
+        }
+        setPadding(dp(14), dp(10), dp(14), dp(10))
+        setOnClickListener { onClick() }
+    }
 
     private fun renderScreen() {
         applyBackgroundAndScrim()
-        rebuildTopLiquidChrome()
+        rebuildTopBar()
 
-        nativeScrollView.visibility =
-            if (currentMode == ScreenMode.COPYRIGHT_FORM || currentMode == ScreenMode.PROTON_MAIL) View.GONE else View.VISIBLE
+        val webMode = currentMode == ScreenMode.COPYRIGHT_FORM || currentMode == ScreenMode.PROTON_MAIL
+        nativeScrollView.visibility = if (webMode) View.GONE else View.VISIBLE
         metaFormWebView?.visibility = if (currentMode == ScreenMode.COPYRIGHT_FORM) View.VISIBLE else View.GONE
         protonMailWebView?.visibility = if (currentMode == ScreenMode.PROTON_MAIL) View.VISIBLE else View.GONE
 
         when (currentMode) {
             ScreenMode.HOME -> renderHomeScreen()
             ScreenMode.PAYMENT -> renderPaymentScreen()
-            ScreenMode.COPYRIGHT_FORM -> ensureMetaFormWebView()
-            ScreenMode.PROTON_MAIL -> ensureProtonMailWebView()
-            ScreenMode.MONITORING -> renderMonitoringScreen()
+            ScreenMode.COPYRIGHT_FORM -> ensureFormWebView()
+            ScreenMode.PROTON_MAIL -> ensureMailWebView()
+                        ScreenMode.MONITORING -> renderMonitoringScreen()
             ScreenMode.VPN_PROXY -> renderVpnProxyScreen()
         }
     }
 
-    private fun rebuildTopLiquidChrome() {
+    private fun rebuildTopBar() {
         topBarHost.removeAllViews()
-
         val bar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = dp(6) }
-        }
-
-        val logoFrame = FrameLayout(this).apply {
-            background = GradientDrawable().apply {
-                cornerRadius = dp(12).toFloat()
-                setColor(Color.parseColor(if (isDarkTheme) "#B31E293B" else "#E6FFFFFF"))
-                setStroke(dp(1), Color.parseColor("#66FFFFFF"))
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                bottomMargin = dp(6)
             }
-            setPadding(dp(3), dp(3), dp(3), dp(3))
-            layoutParams = LinearLayout.LayoutParams(dp(42), dp(42)).apply { rightMargin = dp(8) }
         }
-        logoFrame.addView(ImageView(this).apply {
-            setImageDrawable(resolveBrandLogoDrawable())
-            scaleType = ImageView.ScaleType.CENTER_CROP
-            layoutParams = FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
-            )
-        })
-        bar.addView(logoFrame)
-
         bar.addView(TextView(this).apply {
             text = BRAND_NAME
             setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(19f))
@@ -419,84 +242,337 @@ class MainActivity : Activity() {
             setTextColor(primaryTextColor())
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         })
-
-        if (currentMode == ScreenMode.PROTON_MAIL && protonSessionActive) {
-            bar.addView(liquidGlassPillButton("Back to Home", "#38BDF8") {
-                currentMode = ScreenMode.HOME
-                renderScreen()
-            }.apply {
-                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(36)).apply { rightMargin = dp(6) }
-            })
-        } else if (currentMode != ScreenMode.HOME) {
-            bar.addView(liquidGlassPillButton("Home", "#38BDF8") {
-                currentMode = ScreenMode.HOME
-                renderScreen()
-            }.apply {
+        if (currentMode != ScreenMode.HOME) {
+            val backLabel = if (currentMode == ScreenMode.PROTON_MAIL && protonSessionActive) "Back to Home" else "Home"
+            bar.addView(pillBtn(backLabel, "#38BDF8") { goHome() }.apply {
                 layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(36)).apply { rightMargin = dp(6) }
             })
         }
-
-        bar.addView(liquidGlassPillButton("☀  ☾", if (isDarkTheme) "#FBBF24" else "#0F172A") {
+        bar.addView(pillBtn("☀  ☾", if (isDarkTheme) "#FBBF24" else "#0F172A") {
             isDarkTheme = !isDarkTheme
             prefs.edit().putBoolean("dark_theme", isDarkTheme).apply()
             renderScreen()
         }.apply {
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(36))
         })
-
         topBarHost.addView(bar)
 
-        val stripScroll = HorizontalScrollView(this).apply {
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            )
-            isHorizontalScrollBarEnabled = false
-        }
-        val stripRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-
-        if (currentMode == ScreenMode.COPYRIGHT_FORM) {
-            stripRow.addView(liquidGlassPillButton(
-                if (codeRequestedFromForm) "Code Requested ✓" else "Request Code",
-                "#2563EB"
-            ) {
-                codeRequestedFromForm = true
-                Toast.makeText(this, "Code requested — Switch to Proton Mail enabled", Toast.LENGTH_SHORT).show()
-                renderScreen()
-            }.apply {
-                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(38)).apply { rightMargin = dp(8) }
-            })
-
-            if (codeRequestedFromForm) {
-                stripRow.addView(liquidGlassPillButton("Switch to Proton Mail →", "#8B5CF6") {
-                    currentMode = ScreenMode.PROTON_MAIL
+        val scroll = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false }
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        when (currentMode) {
+            ScreenMode.COPYRIGHT_FORM -> {
+                row.addView(pillBtn(if (codeRequestedFromForm) "Code Requested ✓" else "Request Code", "#2563EB") {
+                    codeRequestedFromForm = true
+                    Toast.makeText(this, "Code requested", Toast.LENGTH_SHORT).show()
+                    renderScreen()
+                }.apply {
+                    layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(38)).apply { rightMargin = dp(8) }
+                })
+                if (codeRequestedFromForm) {
+                    row.addView(pillBtn("Switch to Proton Mail →", "#8B5CF6") {
+                        currentMode = ScreenMode.PROTON_MAIL
+                        renderScreen()
+                    }.apply {
+                        layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(38))
+                    })
+                }
+            }
+            ScreenMode.PROTON_MAIL -> {
+                row.addView(pillBtn(if (codeCopiedInProton) "Code Copied ✓" else "Mark Code Copied", "#16A34A") {
+                    codeCopiedInProton = true
+                    Toast.makeText(this, "Code marked copied", Toast.LENGTH_SHORT).show()
+                    renderScreen()
+                }.apply {
+                    layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(38)).apply { rightMargin = dp(8) }
+                })
+                row.addView(pillBtn("Back to Copyright Form", "#2563EB") {
+                    currentMode = ScreenMode.COPYRIGHT_FORM
                     renderScreen()
                 }.apply {
                     layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(38))
                 })
             }
-        } else if (currentMode == ScreenMode.PROTON_MAIL) {
-            stripRow.addView(liquidGlassPillButton(
-                if (codeCopiedInProton) "Code Copied ✓" else "Mark Code Copied",
-                "#16A34A"
-            ) {
-                codeCopiedInProton = true
-                Toast.makeText(this, "Verification code marked copied", Toast.LENGTH_SHORT).show()
-                renderScreen()
-            }.apply {
-                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(38)).apply { rightMargin = dp(8) }
-            })
+            else -> {
+                row.addView(pillBtn("Wallpaper", "#06B6D4") {
+                    bgIndex = (bgIndex + 1) % bgImages.size
+                    prefs.edit().putInt("bg_index", bgIndex).apply()
+                    renderScreen()
+                }.apply {
+                    layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(38)).apply { rightMargin = dp(8) }
+                })
+                row.addView(pillBtn(if (vpnConnected) "VPN: Connected" else "VPN / Proxy", if (vpnConnected) "#16A34A" else "#F59E0B") {
+                    currentMode = ScreenMode.VPN_PROXY
+                    renderScreen()
+                }.apply {
+                    layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(38))
+                })
+            }
+        }
+        scroll.addView(row)
+        topBarHost.addView(scroll)
+    }
 
-            stripRow.addView(liquidGlassPillButton("Back to Copyright Form", "#2563EB") {
-                currentMode = ScreenMode.COPYRIGHT_FORM
-                renderScreen()
-            }.apply {
-                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(38))
+    private fun renderHomeScreen() {
+        contentContainer.removeAllViews()
+        val hero = glassCard("#38BDF8").apply {
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                bottomMargin = dp(12)
+            }
+        }
+        hero.addView(TextView(this).apply {
+            text = "$BRAND_NAME Studio"
+            setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(20f))
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(primaryTextColor())
+        })
+        hero.addView(TextView(this).apply {
+            text = "Manage copyright form, Proton Mail codes, monitoring, and VPN proxy."
+            setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(13.5f))
+            setTextColor(secondaryTextColor())
+            setPadding(0, dp(4), 0, dp(12))
+        })
+        val row1 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+               row1.addView(actionBtn("Copyright Form", "#2563EB") {
+            currentMode = ScreenMode.COPYRIGHT_FORM
+            renderScreen()
+        }.apply {
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = dp(6) }
+        })
+        row1.addView(actionBtn("Proton Mail", "#7C3AED") {
+            protonSessionActive = true
+            currentMode = ScreenMode.PROTON_MAIL
+            renderScreen()
+        }.apply {
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { leftMargin = dp(6) }
+        })
+        hero.addView(row1)
+        contentContainer.addView(hero)
+
+        val tools = glassCard("#10B981").apply {
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                bottomMargin = dp(12)
+            }
+        }
+        val row2 = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                bottomMargin = dp(8)
+            }
+        }
+        row2.addView(actionBtn("Monitoring (${monitoredAccounts.size})", "#059669") {
+            currentMode = ScreenMode.MONITORING
+            renderScreen()
+        }.apply {
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = dp(6) }
+        })
+        row2.addView(actionBtn("Payment / QR", "#D97706") {
+            currentMode = ScreenMode.PAYMENT
+            renderScreen()
+        }.apply {
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { leftMargin = dp(6) }
+        })
+        tools.addView(row2)
+        tools.addView(actionBtn(if (vpnConnected) "VPN: $selectedProxyNode" else "Configure VPN / Proxy", if (vpnConnected) "#0F766E" else "#334155") {
+            currentMode = ScreenMode.VPN_PROXY
+            renderScreen()
+        })
+        contentContainer.addView(tools)
+
+        val status = glassCard()
+        status.addView(TextView(this).apply {
+            text = "Code requested: ${if (codeRequestedFromForm) "Yes" else "Pending"}\n" +
+                "Code copied in Proton Mail: ${if (codeCopiedInProton) "Yes" else "Pending"}\n" +
+                "Wallpaper: ${bgImages[bgIndex]}"
+            setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(13f))
+            setTextColor(secondaryTextColor())
+        })
+        contentContainer.addView(status)
+    }
+
+    private fun renderPaymentScreen() {
+        contentContainer.removeAllViews()
+        val card = glassCard("#F59E0B")
+        card.addView(TextView(this).apply {
+            text = "Payment & QR Reference"
+            setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(18f))
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(primaryTextColor())
+        })
+        val qrId = resources.getIdentifier("qr_payment", "drawable", packageName)
+        if (qrId != 0) {
+            card.addView(ImageView(this).apply {
+                setImageResource(qrId)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(220)).apply {
+                    topMargin = dp(8)
+                    bottomMargin = dp(10)
+                }
             })
+        }
+        val input = EditText(this).apply {
+            hint = "Enter UPI ID or transaction reference"
+            setTextColor(primaryTextColor())
+            setHintTextColor(secondaryTextColor())
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                bottomMargin = dp(10)
+            }
+        }
+        card.addView(input)
+        card.addView(actionBtn("Copy UPI / Reference", "#16A34A") {
+            val txt = input.text.toString().trim().ifEmpty { "metacopyright@upi" }
+            val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            cm.setPrimaryClip(ClipData.newPlainText("Payment Ref", txt))
+            Toast.makeText(this, "Copied: $txt", Toast.LENGTH_SHORT).show()
+        })
+        contentContainer.addView(card)
+    }
+
+    private fun createWebView(url: String): WebView = WebView(this).apply {
+        settings.apply {
+            javaScriptEnabled = true
+            domStorageEnabled = true
+            loadWithOverviewMode = true
+            useWideViewPort = true
+            mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+        }
+        CookieManager.getInstance().setAcceptCookie(true)
+        webChromeClient = WebChromeClient()
+        webViewClient = object : WebViewClient() {
+            @Deprecated("Deprecated in Java")
+            override fun shouldOverrideUrlLoading(view: WebView?, u: String?): Boolean {
+                if (u.isNullOrBlank() || u.startsWith("http://") || u.startsWith("https://")) return false
+                return try {
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(u)))
+                    true
+                } catch (_: Exception) {
+                    false
+                }
+            }
+        }
+        loadUrl(url)
+    }
+
+    private fun ensureFormWebView() {
+        if (metaFormWebView == null) {
+            metaFormWebView = createWebView(META_COPYRIGHT_URL).also { stageFrame.addView(it) }
+        }
+        metaFormWebView?.visibility = View.VISIBLE
+    }
+
+    private fun ensureMailWebView() {
+        if (protonMailWebView == null) {
+            protonMailWebView = createWebView(PROTON_MAIL_URL).also { stageFrame.addView(it) }
+        }
+        protonMailWebView?.visibility = View.VISIBLE
+    }
+
+    private fun renderMonitoringScreen() {
+        contentContainer.removeAllViews()
+        val addCard = glassCard("#10B981").apply {
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                bottomMargin = dp(12)
+            }
+        }
+        addCard.addView(TextView(this).apply {
+            text = "Account & Handle Monitoring"
+            setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(18f))
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(primaryTextColor())
+        })
+        val input = EditText(this).apply {
+            hint = "@handle or profile link"
+            setTextColor(primaryTextColor())
+            setHintTextColor(secondaryTextColor())
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                topMargin = dp(8)
+                bottomMargin = dp(8)
+            }
+        }
+        addCard.addView(input)
+        addCard.addView(actionBtn("Add to Watchlist", "#059669") {
+            val raw = input.text.toString().trim()
+            if (raw.isEmpty()) {
+                Toast.makeText(this, "Please enter a handle", Toast.LENGTH_SHORT).show()
+            } else {
+                val h = if (raw.startsWith("@") || raw.startsWith("http")) raw else "@$raw"
+                monitoredAccounts.add(0, Triple(h, "Active", "Just now"))
+                renderMonitoringScreen()
+            }
+        })
+        contentContainer.addView(addCard)
+
+        for ((handle, status, time) in monitoredAccounts) {
+            val item = glassCard().apply {
+                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                    bottomMargin = dp(8)
+                }
+            }
+            item.addView(TextView(this).apply {
+                text = "$handle  •  $status ($time)"
+                setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(14f))
+                setTypeface(typeface, Typeface.BOLD)
+                setTextColor(primaryTextColor())
+            })
+            contentContainer.addView(item)
+        }
+    }
+
+    private fun renderVpnProxyScreen() {
+        contentContainer.removeAllViews()
+        val card = glassCard("#F59E0B")
+        card.addView(TextView(this).apply {
+            text = "VPN & Proxy Diagnostics"
+            setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(18f))
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(primaryTextColor())
+        })
+        val net = if (hasActiveNetwork()) "Online" else "Offline"
+        card.addView(TextView(this).apply {
+            text = "Network: $net\nVPN State: ${if (vpnConnected) "Active" else "Standby"}\nNode: $selectedProxyNode"
+            setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(13.5f))
+            setTextColor(secondaryTextColor())
+            setPadding(0, dp(6), 0, dp(10))
+        })
+        val nodes = listOf("Singapore Edge #01 (18 ms)", "Frankfurt Relay #04 (42 ms)", "US East Gateway #02 (68 ms)")
+        for (n in nodes) {
+            card.addView(pillBtn(if (selectedProxyNode == n) "✓ $n" else n, if (selectedProxyNode == n) "#16A34A" else "#64748B") {
+                selectedProxyNode = n
+                prefs.edit().putString("proxy_node", selectedProxyNode).apply()
+                renderVpnProxyScreen()
+            }.apply {
+                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                    bottomMargin = dp(8)
+                }
+            })
+        }
+        card.addView(actionBtn(if (vpnConnected) "Disable VPN State" else "Enable VPN State", if (vpnConnected) "#DC2626" else "#16A34A") {
+            vpnConnected = !vpnConnected
+            prefs.edit().putBoolean("vpn_connected", vpnConnected).apply()
+            renderScreen()
+        }.apply {
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                bottomMargin = dp(8)
+            }
+        })
+        card.addView(pillBtn("Open Android VPN Settings", "#38BDF8") {
+            try {
+                startActivity(Intent(Settings.ACTION_VPN_SETTINGS))
+            } catch (_: Exception) {
+                AlertDialog.Builder(this).setTitle("VPN Settings").setMessage("Open Settings > VPN.").setPositiveButton("OK", null).show()
+            }
+        })
+        contentContainer.addView(card)
+    }
+
+    private fun hasActiveNetwork(): Boolean {
+        val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            val n = cm.activeNetwork ?: return false
+            val c = cm.getNetworkCapabilities(n) ?: return false
+            c.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
         } else {
-            stripRow.addView(liquidGlassPillButton("Wallpaper", "#06B6D4") {
-                bgIndex = (bgIndex + 1) % bgImages.size
-                prefs.edit().p
+            @Suppress("DEPRECATION")
+            cm.activeNetworkInfo?.isConnected == true
+        }
+    }
+}
