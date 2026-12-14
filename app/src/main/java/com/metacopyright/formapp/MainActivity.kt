@@ -1065,7 +1065,7 @@ class MainActivity : Activity() {
             userAgentString = "Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
         }
 
-                CookieManager.getInstance().apply {
+                        CookieManager.getInstance().apply {
             setAcceptCookie(true)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
                 setAcceptThirdPartyCookies(this@WebView, true)
