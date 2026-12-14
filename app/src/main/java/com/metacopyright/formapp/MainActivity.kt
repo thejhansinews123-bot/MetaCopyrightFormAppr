@@ -6,6 +6,8 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
@@ -14,7 +16,8 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
-import android.os.Message
+import android.os.Handler
+import android.os.Looper
 import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
@@ -51,16 +54,26 @@ class MainActivity : Activity() {
         private const val YOUTUBE_CHANNEL_URL = "https://youtube.com/@shreyportal"
         private const val TELEGRAM_SUPPORT_URL = "https://t.me/sshrey"
         private const val WHATSAPP_SUPPORT_NUMBER = "+1 (365) 395-7069"
+        private const val VPN_PACKAGE = "com.free.vpn.super.hotspot.open"
+        private const val ONE_MONTH_MILLIS = 30L * 24L * 60L * 60L * 1000L
+
+        private val VALID_ACCESS_KEYS: Set<String> = setOf(
+            "A7K3M", "B9P2Q", "C4X8R", "D6T5W", "E2Y9Z", "F8H4N", "G3J7V", "H5L2K", "J9M6P", "K4R8T",
+            "L7W3X", "M2Z6Y", "N8Q4B", "P5V9C", "R3D7F", "S6G2H", "T9J4K", "W2L8M", "X5N3P", "Y7R6Q",
+            "Z4T9V", "A2C8E", "B6F3G", "C9H5J", "D3K7L", "E6M2N", "F4P9R", "G8T2W", "H2X6Y", "J5Z9A",
+            "K8B4C", "L3D6F", "M7G9H", "N2J5K", "P9L3M", "R6N8P", "S4Q2R", "T7V5W", "W9X3Y", "X2Z7B",
+            "Y5C9D", "Z8E4F", "A4G6H", "B7J2K", "C3L8M", "D9N5P", "E5Q2R", "F8T6V", "G2W9X", "H6Y3Z",
+            "J4A8B", "K7C5D", "L9E2F", "M3G7H", "N6J4K", "P2L9M", "R5N3P", "S8Q6R", "T4V2W", "W7X9Y",
+            "X9Z4B", "Y2C6D", "Z5E8F", "A8G3H", "B4J9K", "C6L2M", "D2N7P", "E9Q5R", "F3T8V", "G6W4X",
+            "H9Y2Z", "J2A5B", "K5C8D", "L8E4F", "M4G6H", "N7J2K", "P3L7M", "R9N4P", "S2Q8R", "T5V6W",
+            "W8X2Y", "X4Z9B", "Y7C3D", "Z2E6F", "A5G9H", "B8J4K", "C2L6M", "D5N9P", "E7Q3R", "F2T5V",
+            "G9W7X", "H3Y8Z", "J6A2B", "K9C5D", "L2E7F", "M6G4H", "N4J9K", "P7L2M", "R2N6P", "S9Q4R"
+        )
     }
 
     private enum class ScreenMode {
-        GATE, PAYMENT, MAIN_HUB, COPYRIGHT_FORM, PROTON_MAIL, VPN_PROXY, TEXT_GENERATOR
+        GATE, PAYMENT, MAIN_HUB, COPYRIGHT_FORM, PROTON_MAIL, TEXT_GENERATOR
     }
-
-    private val bgImages = listOf(
-        "day_mountain", "castle_bg", "night_castle", "payment_car",
-        "qr_payment", "metacopyright_logo", "apple_logo", "purple_lambo"
-    )
 
     private val copyrightTemplates = listOf(
         "I am the original creator of this video on YouTube. The linked Facebook post/reel re-uploads my copyrighted work without authorization or license.",
@@ -90,15 +103,12 @@ class MainActivity : Activity() {
         "This Facebook video infringes my copyright over the original YouTube video I produced and published."
     )
 
-    private var bgIndex = 0
-    private var isDarkTheme = false
+    private var isDarkTheme = true
     private var currentMode = ScreenMode.GATE
     private var isUnlocked = false
     private var codeRequestedFromForm = false
-    private var codeCopiedInProton = false
-    private var vpnConnected = false
+    private var protonLoggedIn = false
     private var templateIndex = 0
-    private var selectedProxyNode = "Singapore Edge #01 (18 ms)"
 
     private val prefs by lazy {
         getSharedPreferences("metacopyright_studio_prefs", Context.MODE_PRIVATE)
@@ -113,21 +123,21 @@ class MainActivity : Activity() {
 
     private var metaFormWebView: WebView? = null
     private var protonMailWebView: WebView? = null
+    private val uiHandler = Handler(Looper.getMainLooper())
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        bgIndex = prefs.getInt("bg_index", 0).coerceIn(0, bgImages.lastIndex)
-        isDarkTheme = prefs.getBoolean("dark_theme", false)
-        vpnConnected = prefs.getBoolean("vpn_connected", false)
-        isUnlocked = prefs.getBoolean("unlocked", false)
-        selectedProxyNode = prefs.getString("proxy_node", selectedProxyNode) ?: selectedProxyNode
+        isDarkTheme = prefs.getBoolean("dark_theme", true)
+        codeRequestedFromForm = prefs.getBoolean("code_requested_form", false)
+        protonLoggedIn = prefs.getBoolean("proton_logged_in", false)
+        isUnlocked = checkActiveAccessSession()
         currentMode = if (isUnlocked) ScreenMode.MAIN_HUB else ScreenMode.GATE
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
             @Suppress("DEPRECATION")
             window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
-            window.statusBarColor = Color.parseColor("#0F172A")
-            window.navigationBarColor = Color.parseColor("#0F172A")
+            window.statusBarColor = Color.parseColor("#090D16")
+            window.navigationBarColor = Color.parseColor("#090D16")
         }
 
         val rootLayout = FrameLayout(this)
@@ -160,7 +170,49 @@ class MainActivity : Activity() {
         renderScreen()
     }
 
-    @Deprecated("Deprecated in Java")
+    private fun checkActiveAccessSession(): Boolean {
+        val activeKey = prefs.getString("active_access_key", null) ?: return false
+        val expiryAt = prefs.getLong("access_expiry_ms", 0L)
+        if (activeKey.isBlank() || System.currentTimeMillis() >= expiryAt) {
+            prefs.edit().remove("active_access_key").putBoolean("unlocked", false).apply()
+            return false
+        }
+        return true
+    }
+
+    private fun redeemAccessKey(rawInput: String): Pair<Boolean, String> {
+        val code = rawInput.trim().uppercase()
+        if (code.length != 5 || code !in VALID_ACCESS_KEYS) {
+            return false to "Invalid 5-character access key"
+        }
+        val usedKeys = prefs.getStringSet("used_access_keys", emptySet())?.toMutableSet() ?: mutableSetOf()
+        val currentActiveKey = prefs.getString("active_access_key", null)
+        val expiryAt = prefs.getLong("access_expiry_ms", 0L)
+
+        if (currentActiveKey == code && System.currentTimeMillis() < expiryAt) {
+            prefs.edit().putBoolean("unlocked", true).apply()
+            isUnlocked = true
+            return true to "Access key active (valid for 1 month)"
+        }
+
+        if (code in usedKeys) {
+            return false to "This access key has already been used"
+        }
+
+        val now = System.currentTimeMillis()
+        val newExpiry = now + ONE_MONTH_MILLIS
+        usedKeys.add(code)
+        prefs.edit()
+            .putStringSet("used_access_keys", usedKeys)
+            .putString("active_access_key", code)
+            .putLong("access_activated_ms", now)
+            .putLong("access_expiry_ms", newExpiry)
+            .putBoolean("unlocked", true)
+            .apply()
+        isUnlocked = true
+        return true to "Access granted! Valid for 1 month (one-time key redeemed)"
+    }
+       @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
         when (currentMode) {
             ScreenMode.COPYRIGHT_FORM -> if (metaFormWebView?.canGoBack() == true) metaFormWebView?.goBack() else goHome()
@@ -176,10 +228,12 @@ class MainActivity : Activity() {
     override fun onDestroy() {
         metaFormWebView?.destroy()
         protonMailWebView?.destroy()
+        uiHandler.removeCallbacksAndMessages(null)
         super.onDestroy()
     }
 
     private fun goHome() {
+        isUnlocked = checkActiveAccessSession()
         currentMode = if (isUnlocked) ScreenMode.MAIN_HUB else ScreenMode.GATE
         renderScreen()
     }
@@ -192,19 +246,22 @@ class MainActivity : Activity() {
         TypedValue.COMPLEX_UNIT_SP, v, resources.displayMetrics
     )
 
-    private fun primaryTextColor(): Int = Color.parseColor(if (isDarkTheme) "#F8FAFC" else "#0F172A")
-    private fun secondaryTextColor(): Int = Color.parseColor(if (isDarkTheme) "#CBD5E1" else "#475569")
+    private fun primaryTextColor(): Int = Color.parseColor("#F8FAFC")
+    private fun secondaryTextColor(): Int = Color.parseColor("#CBD5E1")
 
     private fun applyBackgroundAndScrim() {
-        val activeBg = when (currentMode) {
-            ScreenMode.PAYMENT -> "payment_car"
-            ScreenMode.MAIN_HUB -> "castle_bg"
-            else -> bgImages[bgIndex]
+        val customId = resources.getIdentifier("bg_custom_wall", "drawable", packageName)
+        val fallbackId = if (customId != 0) customId else resources.getIdentifier("castle_bg", "drawable", packageName)
+        if (fallbackId != 0) {
+            bgImageView.setImageResource(fallbackId)
+            bgImageView.visibility = View.VISIBLE
+        } else {
+            bgImageView.visibility = View.GONE
+            (bgImageView.parent as? ViewGroup)?.setBackgroundColor(Color.parseColor("#0B0F19"))
         }
-        val id = resources.getIdentifier(activeBg, "drawable", packageName)
-        if (id != 0) bgImageView.setImageResource(id)
-        else bgImageView.setImageDrawable(ColorDrawable(Color.parseColor(if (isDarkTheme) "#090D16" else "#DCE8F5")))
-        bgScrimView.setBackgroundColor(Color.parseColor(if (isDarkTheme) "#99050811" else "#48E6F2EE"))
+        bgScrimView.setBackgroundColor(
+            Color.parseColor(if (isDarkTheme) "#66090D16" else "#4D0F172A")
+        )
     }
 
     private fun pillBg(fillHex: String, radiusDp: Float = 20f, strokeHex: String? = null): GradientDrawable =
@@ -220,9 +277,9 @@ class MainActivity : Activity() {
         orientation = LinearLayout.VERTICAL
         setPadding(dp(16), dp(16), dp(16), dp(16))
         background = GradientDrawable().apply {
-            cornerRadius = dp(20).toFloat()
-            setColor(Color.parseColor(if (isDarkTheme) "#CC111827" else "#D9FFFFFF"))
-            setStroke(dp(1), Color.parseColor(accentHex ?: if (isDarkTheme) "#44FFFFFF" else "#99FFFFFF"))
+            cornerRadius = dp(22).toFloat()
+            setColor(Color.parseColor(if (isDarkTheme) "#9E1E293B" else "#8A283548"))
+            setStroke(dp(1), Color.parseColor(accentHex ?: "#55CBD5E1"))
         }
     }
 
@@ -243,7 +300,7 @@ class MainActivity : Activity() {
         setTypeface(typeface, Typeface.BOLD)
         isAllCaps = false
         setTextColor(primaryTextColor())
-        background = pillBg(if (isDarkTheme) "#B81E293B" else "#D9FFFFFF", 20f, tintHex)
+        background = pillBg("#9E1E293B", 20f, tintHex)
         setPadding(dp(14), dp(7), dp(14), dp(7))
         attachSmoothPress(this, onClick)
     }
@@ -256,7 +313,7 @@ class MainActivity : Activity() {
         setTypeface(typeface, Typeface.BOLD)
         isAllCaps = false
         setTextColor(Color.WHITE)
-        background = pillBg(bgHex, 999f, "#44FFFFFF")
+        background = pillBg(bgHex, 999f, "#55CBD5E1")
         setPadding(dp(16), dp(11), dp(16), dp(11))
         attachSmoothPress(this, onClick)
     }
@@ -267,22 +324,68 @@ class MainActivity : Activity() {
         Toast.makeText(this, "$label copied", Toast.LENGTH_SHORT).show()
     }
 
+    private fun openExternalUrl(url: String) {
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        } catch (_: Exception) {
+            Toast.makeText(this, "Unable to open link", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun openWhatsappSupport() {
+        val digitsOnly = WHATSAPP_SUPPORT_NUMBER.filter { it.isDigit() }
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/$digitsOnly")))
+        } catch (_: Exception) {
+            copyToClipboard("WhatsApp Support", WHATSAPP_SUPPORT_NUMBER)
+        }
+    }
+
     private fun showSupportDialog() {
-        val msg = "Stay connected with us\n\n" +
-            "Official Channel: $TELEGRAM_CHANNEL_URL\n" +
-            "Our Community: $TELEGRAM_COMMUNITY_URL\n" +
-            "Methods: $TELEGRAM_METHODS_URL\n" +
-            "YouTube Channel: $YOUTUBE_CHANNEL_URL\n\n" +
-            "Support Contacts\n" +
-            "Telegram Support: $TELEGRAM_SUPPORT_URL\n" +
-            "WhatsApp Support: $WHATSAPP_SUPPORT_NUMBER\n" +
-            "Email: $SUPPORT_EMAIL\n\n" +
-            "We're here to help you! Feel free to reach out for any support or queries."
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(14), dp(20), dp(8))
+        }
+        fun addLinkRow(title: String, valueText: String, onTap: () -> Unit) {
+            container.addView(TextView(this).apply {
+                text = "$title: $valueText"
+                setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(13.5f))
+                setTextColor(Color.parseColor("#0F172A"))
+                setPadding(0, dp(4), 0, dp(4))
+                setOnClickListener { onTap() }
+            })
+        }
+        container.addView(TextView(this).apply {
+            text = "Stay connected with us\n"
+            setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(14f))
+            setTextColor(Color.parseColor("#0F172A"))
+        })
+        addLinkRow("Official Channel", TELEGRAM_CHANNEL_URL) { openExternalUrl(TELEGRAM_CHANNEL_URL) }
+        addLinkRow("Our Community", TELEGRAM_COMMUNITY_URL) { openExternalUrl(TELEGRAM_COMMUNITY_URL) }
+        addLinkRow("Methods", TELEGRAM_METHODS_URL) { openExternalUrl(TELEGRAM_METHODS_URL) }
+        addLinkRow("YouTube Channel", YOUTUBE_CHANNEL_URL) { openExternalUrl(YOUTUBE_CHANNEL_URL) }
+
+        container.addView(TextView(this).apply {
+            text = "\nSupport Contacts"
+            setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(14f))
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(Color.parseColor("#0F172A"))
+        })
+        addLinkRow("Telegram Support", TELEGRAM_SUPPORT_URL) { openExternalUrl(TELEGRAM_SUPPORT_URL) }
+        addLinkRow("WhatsApp Support", WHATSAPP_SUPPORT_NUMBER) { openWhatsappSupport() }
+        addLinkRow("Email", SUPPORT_EMAIL) { openExternalUrl("mailto:$SUPPORT_EMAIL") }
+
+        container.addView(TextView(this).apply {
+            text = "\nWe're here to help you! Feel free to reach out for any support or queries."
+            setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(13.5f))
+            setTextColor(Color.parseColor("#0F172A"))
+        })
+
         AlertDialog.Builder(this)
             .setTitle("Support & Channels")
-            .setMessage(msg)
-            .setPositiveButton("Copy Email") { _, _ -> copyToClipboard("Support Email", SUPPORT_EMAIL) }
-            .setNegativeButton("Close", null)
+            .setView(container)
+            .setPositiveButton("COPY EMAIL") { _, _ -> copyToClipboard("Support Email", SUPPORT_EMAIL) }
+            .setNegativeButton("CLOSE", null)
             .show()
     }
 
@@ -301,11 +404,10 @@ class MainActivity : Activity() {
             ScreenMode.MAIN_HUB -> renderMainHubScreen()
             ScreenMode.COPYRIGHT_FORM -> ensureFormWebView()
             ScreenMode.PROTON_MAIL -> ensureMailWebView()
-            ScreenMode.VPN_PROXY -> renderVpnProxyScreen()
             ScreenMode.TEXT_GENERATOR -> renderTextGeneratorScreen()
         }
     }
-    
+
     private fun rebuildTopBar() {
         topBarHost.removeAllViews()
         val bar = LinearLayout(this).apply {
@@ -321,7 +423,7 @@ class MainActivity : Activity() {
             setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(18f))
             setTypeface(typeface, Typeface.BOLD)
             setTextColor(primaryTextColor())
-            background = pillBg(if (isDarkTheme) "#CC1E293B" else "#E6FFFFFF", 14f, "#55FFFFFF")
+            background = pillBg("#9E1E293B", 14f, "#55CBD5E1")
             layoutParams = LinearLayout.LayoutParams(dp(38), dp(38)).apply { rightMargin = dp(10) }
         }
         bar.addView(logoBox)
@@ -348,7 +450,7 @@ class MainActivity : Activity() {
             })
         }
 
-        bar.addView(pillBtn("☀  ☾", if (isDarkTheme) "#FBBF24" else "#0F172A") {
+        bar.addView(pillBtn("☀  ☾", "#FBBF24") {
             isDarkTheme = !isDarkTheme
             prefs.edit().putBoolean("dark_theme", isDarkTheme).apply()
             renderScreen()
@@ -361,21 +463,27 @@ class MainActivity : Activity() {
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         when (currentMode) {
             ScreenMode.COPYRIGHT_FORM -> {
-                row.addView(pillBtn(if (codeRequestedFromForm) "Code Requested ✓" else "Request Code", "#2563EB") {
-                    codeRequestedFromForm = true
-                    Toast.makeText(this, "Code requested", Toast.LENGTH_SHORT).show()
-                    renderScreen()
+                row.addView(pillBtn("Switch to Home Page", "#38BDF8") {
+                    goHome()
                 }.apply {
                     layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(38)).apply { rightMargin = dp(8) }
                 })
-                if (codeRequestedFromForm) {
-                    row.addView(pillBtn("Switch to Proton Mail →", "#8B5CF6") {
+                if (protonLoggedIn) {
+                    row.addView(pillBtn("Switch to Proton Mail", "#8B5CF6") {
                         currentMode = ScreenMode.PROTON_MAIL
                         renderScreen()
                     }.apply {
                         layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(38)).apply { rightMargin = dp(8) }
                     })
                 }
+                row.addView(pillBtn(if (codeRequestedFromForm) "Code Requested ✓" else "Request Code", "#2563EB") {
+                    codeRequestedFromForm = true
+                    prefs.edit().putBoolean("code_requested_form", true).apply()
+                    Toast.makeText(this, "Code requested", Toast.LENGTH_SHORT).show()
+                    renderScreen()
+                }.apply {
+                    layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(38)).apply { rightMargin = dp(8) }
+                })
                 row.addView(pillBtn("Reload Form", "#0E6E47") {
                     metaFormWebView?.reload()
                 }.apply {
@@ -383,9 +491,15 @@ class MainActivity : Activity() {
                 })
             }
             ScreenMode.PROTON_MAIL -> {
-                row.addView(pillBtn(if (codeCopiedInProton) "Code Copied ✓" else "Mark Code Copied", "#16A34A") {
-                    codeCopiedInProton = true
-                    Toast.makeText(this, "Code marked copied", Toast.LENGTH_SHORT).show()
+                row.addView(pillBtn("Switch to Home Page", "#38BDF8") {
+                    goHome()
+                }.apply {
+                    layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(38)).apply { rightMargin = dp(8) }
+                })
+                row.addView(pillBtn(if (protonLoggedIn) "Proton Active ✓" else "Mark Code Copied", "#16A34A") {
+                    protonLoggedIn = true
+                    prefs.edit().putBoolean("proton_logged_in", true).apply()
+                    Toast.makeText(this, "Proton session active", Toast.LENGTH_SHORT).show()
                     renderScreen()
                 }.apply {
                     layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(38)).apply { rightMargin = dp(8) }
@@ -410,155 +524,106 @@ class MainActivity : Activity() {
                 })
             }
         }
-        scroll.addView(row)
-        topBarHost.addView(scroll)
+        topBarHost.addView(scroll.apply { addView(row) })
     }
-
-    private fun createTileCard(title: String, subtitle: String, accentHex: String, onClick: () -> Unit): LinearLayout =
-        glassCard(accentHex).apply {
-            setPadding(dp(12), dp(12), dp(12), dp(12))
-            addView(TextView(this@MainActivity).apply {
-                text = title
-                maxLines = 1
-                ellipsize = TextUtils.TruncateAt.END
-                setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(14.5f))
-                setTypeface(typeface, Typeface.BOLD)
-                setTextColor(primaryTextColor())
-            })
-            addView(TextView(this@MainActivity).apply {
-                text = subtitle
-                maxLines = 1
-                ellipsize = TextUtils.TruncateAt.END
-                setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(11.5f))
-                setTextColor(secondaryTextColor())
-                setPadding(0, dp(2), 0, 0)
-            })
-            attachSmoothPress(this, onClick)
-        }
-
-    private fun renderGateScreen() {
+        private fun renderGateScreen() {
         contentContainer.removeAllViews()
 
-        val planCard = glassCard("#0E6E47").apply {
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                bottomMargin = dp(12)
-            }
+        val planCard = glassCard("#10B981").apply {
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(14) }
         }
         planCard.addView(TextView(this).apply {
-            text = "👑  Premium Plan"
-            setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(12f))
+            text = "Premium Plan"
+            setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(12.5f))
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(Color.parseColor("#92400E"))
-            background = pillBg("#FDE68A", 999f)
-            setPadding(dp(10), dp(4), dp(10), dp(4))
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                bottomMargin = dp(6)
-            }
+            setTextColor(Color.parseColor("#FBBF24"))
+            background = pillBg("#33F59E0B", 999f, "#66FBBF24")
+            setPadding(dp(12), dp(4), dp(12), dp(4))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(8) }
         })
-        val planRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        val priceCol = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-        }
-        priceCol.addView(TextView(this).apply {
-            text = "₹359  / 1 Month"
-            setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(22f))
+        planCard.addView(TextView(this).apply {
+            text = "₹359 / 1 Month"
+            setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(24f))
             setTypeface(typeface, Typeface.BOLD)
             setTextColor(primaryTextColor())
         })
-        priceCol.addView(TextView(this).apply {
+        planCard.addView(TextView(this).apply {
             text = "Unlock Premium Features"
-            setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(12.5f))
+            setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(13.5f))
             setTextColor(secondaryTextColor())
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(2); bottomMargin = dp(12) }
         })
-        planRow.addView(priceCol)
-        planRow.addView(actionBtn("Subscribe Now  →", "#0E6E47") {
+        planCard.addView(actionBtn("Subscribe Now  →", "#0E6E47") {
             currentMode = ScreenMode.PAYMENT
             renderScreen()
+        }.apply {
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
         })
-        planCard.addView(planRow)
         contentContainer.addView(planCard)
 
-        val lockMsg = {
-            Toast.makeText(this, "Pehle Access Key login karein ya Subscribe karein", Toast.LENGTH_SHORT).show()
-        }
-        val gridRow1 = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                bottomMargin = dp(10)
-            }
-        }
-        gridRow1.addView(createTileCard("Secure VPN", "Shield & Relay", "#2563EB", lockMsg).apply {
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = dp(5) }
-        })
-        gridRow1.addView(createTileCard("Proxy Service", selectedProxyNode.substringBefore(" ("), "#7C3AED", lockMsg).apply {
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { leftMargin = dp(5) }
-        })
-        contentContainer.addView(gridRow1)
-
-        val gridRow2 = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                bottomMargin = dp(12)
-            }
-        }
-        gridRow2.addView(createTileCard("Emails", "Proton & Meta Form", "#10B981", lockMsg).apply {
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = dp(5) }
-        })
-        gridRow2.addView(createTileCard("Text Generator", "25 Notice Templates", "#F59E0B", lockMsg).apply {
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { leftMargin = dp(5) }
-        })
-        contentContainer.addView(gridRow2)
-
-        val keyCard = glassCard("#0E6E47").apply {
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                bottomMargin = dp(12)
-            }
+        val keyCard = glassCard("#38BDF8").apply {
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(14) }
         }
         keyCard.addView(TextView(this).apply {
             text = "Enter Access Key"
-            setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(17f))
+            setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(18f))
             setTypeface(typeface, Typeface.BOLD)
             setTextColor(primaryTextColor())
         })
         keyCard.addView(TextView(this).apply {
-            text = "Login to your premium account"
-            setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(12.5f))
+            text = "5-character key • Valid for 1 month • One-time use"
+            setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(13f))
             setTextColor(secondaryTextColor())
-            setPadding(0, dp(2), 0, dp(8))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(2); bottomMargin = dp(10) }
         })
+
         val keyInput = EditText(this).apply {
-            hint = "🔒  Enter your access key"
+            hint = "Enter 5-char access key"
             setTextColor(primaryTextColor())
             setHintTextColor(secondaryTextColor())
-            background = pillBg(if (isDarkTheme) "#991E293B" else "#EEF2F7", 14f, "#5594A3B8")
-            setPadding(dp(14), dp(10), dp(14), dp(10))
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                bottomMargin = dp(10)
-            }
+            setTypeface(typeface, Typeface.BOLD)
+            background = pillBg("#991E293B", 16f, "#55CBD5E1")
+            setPadding(dp(16), dp(12), dp(16), dp(12))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(10) }
         }
         keyCard.addView(keyInput)
         keyCard.addView(actionBtn("→  Login", "#0E6E47") {
-            val entered = keyInput.text.toString().trim()
-            if (entered.length >= 4) {
-                isUnlocked = true
-                prefs.edit().putBoolean("unlocked", true).apply()
+            val (ok, msg) = redeemAccessKey(keyInput.text.toString())
+            Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+            if (ok) {
                 currentMode = ScreenMode.MAIN_HUB
                 renderScreen()
-            } else {
-                Toast.makeText(this, "Enter valid access key", Toast.LENGTH_SHORT).show()
             }
         }.apply {
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
         })
         contentContainer.addView(keyCard)
 
-        val detailsCard = glassCard().apply {
-            attachSmoothPress(this) { showSupportDialog() }
-        }
+        val detailsCard = glassCard("#94A3B8")
         detailsCard.addView(TextView(this).apply {
             text = "ⓘ  Details  ›"
             setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(15f))
@@ -567,101 +632,20 @@ class MainActivity : Activity() {
         })
         detailsCard.addView(TextView(this).apply {
             text = "Your subscription includes premium access to all features with secure and reliable services."
-            setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(12.5f))
+            setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(13.5f))
             setTextColor(secondaryTextColor())
-            setPadding(0, dp(4), 0, 0)
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(6) }
         })
         contentContainer.addView(detailsCard)
     }
 
-    private fun renderMainHubScreen() {
-        contentContainer.removeAllViews()
-
-        val strikeCard = glassCard("#2563EB").apply {
-            setPadding(dp(16), dp(18), dp(16), dp(18))
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                bottomMargin = dp(14)
-            }
-            attachSmoothPress(this) {
-                currentMode = ScreenMode.COPYRIGHT_FORM
-                renderScreen()
-            }
-        }
-        val strikeRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        val appleId = resources.getIdentifier("apple_logo", "drawable", packageName)
-        if (appleId != 0) {
-            strikeRow.addView(ImageView(this).apply {
-                setImageResource(appleId)
-                scaleType = ImageView.ScaleType.CENTER_CROP
-                layoutParams = LinearLayout.LayoutParams(dp(44), dp(44)).apply { rightMargin = dp(12) }
-            })
-        }
-        strikeRow.addView(TextView(this).apply {
-            text = "Meta Copyright Strike"
-            setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(17f))
-            setTypeface(typeface, Typeface.BOLD)
-            setTextColor(primaryTextColor())
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-        })
-        strikeRow.addView(TextView(this).apply {
-            text = "›"
-            setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(22f))
-            setTypeface(typeface, Typeface.BOLD)
-            setTextColor(secondaryTextColor())
-        })
-        strikeCard.addView(strikeRow)
-        contentContainer.addView(strikeCard)
-
-        val hubRow1 = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                bottomMargin = dp(10)
-            }
-        }
-        hubRow1.addView(createTileCard("Email", "Proton Mail", "#8B5CF6") {
-            currentMode = ScreenMode.PROTON_MAIL
-            renderScreen()
-        }.apply {
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = dp(5) }
-        })
-        hubRow1.addView(createTileCard("Proxy", if (vpnConnected) "Connected" else "VPN & Nodes", "#0E6E47") {
-            currentMode = ScreenMode.VPN_PROXY
-            renderScreen()
-        }.apply {
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { leftMargin = dp(5) }
-        })
-        contentContainer.addView(hubRow1)
-
-        val hubRow2 = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                bottomMargin = dp(12)
-            }
-        }
-        hubRow2.addView(createTileCard("Text Generator", "${copyrightTemplates.size} Notice Templates", "#2563EB") {
-            currentMode = ScreenMode.TEXT_GENERATOR
-            renderScreen()
-        }.apply {
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-        })
-        contentContainer.addView(hubRow2)
-
-        contentContainer.addView(pillBtn("Lock / Gate View", "#94A3B8") {
-            isUnlocked = false
-            prefs.edit().putBoolean("unlocked", false).apply()
-            currentMode = ScreenMode.GATE
-            renderScreen()
-        }.apply {
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(38))
-        })
-    }
-
     private fun renderPaymentScreen() {
         contentContainer.removeAllViews()
-        val card = glassCard("#0E6E47")
+        val card = glassCard("#10B981")
+
         card.addView(TextView(this).apply {
             text = "₹359 / 1 Month"
             setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(22f))
@@ -680,9 +664,10 @@ class MainActivity : Activity() {
             card.addView(ImageView(this).apply {
                 setImageResource(qrId)
                 scaleType = ImageView.ScaleType.FIT_CENTER
-                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(220)).apply {
-                    bottomMargin = dp(10)
-                }
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    dp(220)
+                ).apply { bottomMargin = dp(10) }
             })
         }
 
@@ -694,9 +679,10 @@ class MainActivity : Activity() {
                 Toast.LENGTH_SHORT
             ).show()
         }.apply {
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                bottomMargin = dp(12)
-            }
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(12) }
         })
 
         card.addView(TextView(this).apply {
@@ -707,90 +693,384 @@ class MainActivity : Activity() {
             setPadding(0, 0, 0, dp(8))
         })
 
+        val savedUtr = prefs.getString("last_payment_utr", "") ?: ""
+        val savedMail = prefs.getString("last_payment_mail", "") ?: ""
+        val paymentSubmitted = prefs.getBoolean("payment_submitted", false)
+
         val utrInput = EditText(this).apply {
             hint = "Enter UTR / Transaction ID"
+            setText(savedUtr)
             setTextColor(primaryTextColor())
             setHintTextColor(secondaryTextColor())
-            background = pillBg(if (isDarkTheme) "#991E293B" else "#EEF2F7", 14f, "#5594A3B8")
+            background = pillBg("#991E293B", 14f, "#55CBD5E1")
             setPadding(dp(14), dp(10), dp(14), dp(10))
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                bottomMargin = dp(8)
-            }
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(8) }
         }
         val mailInput = EditText(this).apply {
             hint = "Give your working mail for access key"
+            setText(savedMail)
             setTextColor(primaryTextColor())
             setHintTextColor(secondaryTextColor())
-            background = pillBg(if (isDarkTheme) "#991E293B" else "#EEF2F7", 14f, "#5594A3B8")
+            background = pillBg("#991E293B", 14f, "#55CBD5E1")
             setPadding(dp(14), dp(10), dp(14), dp(10))
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                bottomMargin = dp(10)
-            }
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(10) }
         }
         card.addView(utrInput)
         card.addView(mailInput)
+
+        val permanentBox = glassCard("#10B981").apply {
+            setPadding(dp(14), dp(14), dp(14), dp(14))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(10); bottomMargin = dp(10) }
+            visibility = if (paymentSubmitted) View.VISIBLE else View.GONE
+        }
+        val permanentText = TextView(this).apply {
+            text = buildPermanentPaymentNotice(savedUtr, savedMail)
+            setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(14.5f))
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(primaryTextColor())
+        }
+        permanentBox.addView(permanentText)
+
         card.addView(actionBtn("➤  Submit Payment Request", "#0E6E47") {
             val utr = utrInput.text.toString().trim()
             val email = mailInput.text.toString().trim()
             if (utr.isEmpty() || email.isEmpty()) {
                 Toast.makeText(this, "Enter UTR and working email", Toast.LENGTH_SHORT).show()
             } else {
+                prefs.edit()
+                    .putBoolean("payment_submitted", true)
+                    .putString("last_payment_utr", utr)
+                    .putString("last_payment_mail", email)
+                    .apply()
+                permanentText.text = buildPermanentPaymentNotice(utr, email)
+                permanentBox.visibility = View.VISIBLE
                 copyToClipboard("Payment Request", "UTR: $utr | Mail: $email | Support: $SUPPORT_EMAIL")
                 Toast.makeText(
                     this,
-                    "Mail screenshot & UTR to $SUPPORT_EMAIL. Key in 1–48 business hours.",
+                    "Payment request saved. Mail screenshot & UTR to $SUPPORT_EMAIL.",
                     Toast.LENGTH_LONG
                 ).show()
             }
         }.apply {
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                bottomMargin = dp(10)
-            }
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(6) }
         })
+
+        card.addView(permanentBox)
 
         card.addView(TextView(this).apply {
             text = "ⓘ  You will get your access key within 1–48 business hours."
-            setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(12.5f))
-            setTextColor(secondaryTextColor())
+            setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(14.5f))
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(primaryTextColor())
+            setPadding(0, dp(4), 0, 0)
         })
         contentContainer.addView(card)
     }
 
-    private fun saveQrDrawableToDownloads(): Boolean {
-        val id = resources.getIdentifier("qr_payment", "drawable", packageName)
-        if (id == 0) return false
-        return try {
-            val dir = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: filesDir
-            val outFile = File(dir, "metacopyright_qr.png")
-            resources.openRawResource(id).use { input ->
-                FileOutputStream(outFile).use { output -> input.copyTo(output) }
+    private fun buildPermanentPaymentNotice(utr: String, email: String): String {
+        val detailsPart = if (utr.isNotEmpty() && email.isNotEmpty()) {
+            "\nUTR: $utr\nMail: $email\n"
+        } else {
+            "\n"
+        }
+        return "✓ Payment Request Submitted (Permanent)\n" +
+            detailsPart +
+            "Mail screenshot & UTR to $SUPPORT_EMAIL. Access key will be delivered within 1–48 business hours."
+    }
+
+    private fun renderMainHubScreen() {
+        contentContainer.removeAllViews()
+
+        val heroCard = glassCard("#38BDF8").apply {
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(14) }
+            setPadding(dp(18), dp(22), dp(18), dp(22))
+        }
+        val heroRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val appleIcon = ImageView(this).apply {
+            val appleId = resources.getIdentifier("apple_logo", "drawable", packageName)
+            if (appleId != 0) {
+                setImageResource(appleId)
+                scaleType = ImageView.ScaleType.FIT_CENTER
             }
-            true
+            layoutParams = LinearLayout.LayoutParams(dp(44), dp(44)).apply { rightMargin = dp(14) }
+        }
+        if (appleIcon.drawable == null) {
+            heroRow.addView(TextView(this).apply {
+                text = ""
+                setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(30f))
+                setTextColor(primaryTextColor())
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { rightMargin = dp(12) }
+            })
+        } else {
+            heroRow.addView(appleIcon)
+        }
+        heroRow.addView(TextView(this).apply {
+            text = BRAND_NAME
+            setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(22f))
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(primaryTextColor())
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        })
+        heroRow.addView(TextView(this).apply {
+            text = "›"
+            setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(24f))
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(primaryTextColor())
+        })
+        heroCard.addView(heroRow)
+        attachSmoothPress(heroCard) {
+            currentMode = ScreenMode.COPYRIGHT_FORM
+            renderScreen()
+        }
+        contentContainer.addView(heroCard)
+
+        fun buildHubTile(title: String, subtitle: String, strokeHex: String, onTap: () -> Unit): LinearLayout {
+            return glassCard(strokeHex).apply {
+                setPadding(dp(14), dp(16), dp(14), dp(16))
+                addView(TextView(this@MainActivity).apply {
+                    text = title
+                    maxLines = 1
+                    ellipsize = TextUtils.TruncateAt.END
+                    setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(16f))
+                    setTypeface(typeface, Typeface.BOLD)
+                    setTextColor(primaryTextColor())
+                })
+                addView(TextView(this@MainActivity).apply {
+                    text = subtitle
+                    maxLines = 1
+                    ellipsize = TextUtils.TruncateAt.END
+                    setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(12.5f))
+                    setTextColor(secondaryTextColor())
+                    layoutParams = LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT
+                    ).apply { topMargin = dp(4) }
+                })
+                attachSmoothPress(this, onTap)
+            }
+        }
+
+        val row1 = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(12) }
+        }
+        row1.addView(buildHubTile("Email", "Proton Mail", "#38BDF8") {
+            currentMode = ScreenMode.PROTON_MAIL
+            renderScreen()
+        }.apply {
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                rightMargin = dp(6)
+            }
+        })
+        row1.addView(buildHubTile("Text Generator", "25 Notice Templates", "#F59E0B") {
+            currentMode = ScreenMode.TEXT_GENERATOR
+            renderScreen()
+        }.apply {
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                leftMargin = dp(6)
+            }
+        })
+        contentContainer.addView(row1)
+
+        val row2 = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        }
+        row2.addView(buildHubTile("VPN", "Super Unlimited Proxy", "#10B981") {
+            launchSuperVpnOrPlayStore()
+        }.apply {
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                rightMargin = dp(6)
+            }
+        })
+        row2.addView(buildHubTile("Monitoring", "Status & Alerts", "#8B5CF6") {
+            showUnderConstructionToast()
+        }.apply {
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                leftMargin = dp(6)
+            }
+        })
+        contentContainer.addView(row2)
+    }
+
+    private fun showUnderConstructionToast() {
+        val toast = Toast.makeText(this, "Under construction", Toast.LENGTH_SHORT)
+        toast.setGravity(Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL, 0, dp(36))
+        toast.show()
+        uiHandler.postDelayed({ toast.cancel() }, 2000L)
+    }
+        private fun launchSuperVpnOrPlayStore() {
+        try {
+            val launchIntent = packageManager.getLaunchIntentForPackage(VPN_PACKAGE)
+            if (launchIntent != null) {
+                launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                startActivity(launchIntent)
+                return
+            }
         } catch (_: Exception) {
-            false
+            // Fall through to Play Store
+        }
+
+        try {
+            startActivity(
+                Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$VPN_PACKAGE")).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+            )
+        } catch (_: Exception) {
+            openExternalUrl("https://play.google.com/store/apps/details?id=$VPN_PACKAGE")
         }
     }
 
-    private fun createWebView(url: String): WebView = WebView(this).apply {
+    private fun renderTextGeneratorScreen() {
+        contentContainer.removeAllViews()
+        val card = glassCard("#F59E0B")
+
+        card.addView(TextView(this).apply {
+            text = "Copyright Text Generator"
+            setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(18f))
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(primaryTextColor())
+        })
+        card.addView(TextView(this).apply {
+            text = "Template ${templateIndex + 1} of ${copyrightTemplates.size}"
+            setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(13f))
+            setTextColor(secondaryTextColor())
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(2); bottomMargin = dp(10) }
+        })
+
+        val templateView = TextView(this).apply {
+            text = copyrightTemplates[templateIndex]
+            setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(14f))
+            setTextColor(primaryTextColor())
+            background = pillBg("#991E293B", 16f, "#55CBD5E1")
+            setPadding(dp(14), dp(14), dp(14), dp(14))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(12) }
+        }
+        card.addView(templateView)
+
+        val btnRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        }
+        btnRow.addView(actionBtn("Next Template", "#2563EB") {
+            templateIndex = (templateIndex + 1) % copyrightTemplates.size
+            templateView.text = copyrightTemplates[templateIndex]
+            renderScreen()
+        }.apply {
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                rightMargin = dp(6)
+            }
+        })
+        btnRow.addView(actionBtn("Copy Text", "#0E6E47") {
+            copyToClipboard("Copyright Notice", copyrightTemplates[templateIndex])
+        }.apply {
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                leftMargin = dp(6)
+            }
+        })
+        card.addView(btnRow)
+        contentContainer.addView(card)
+    }
+
+    private fun ensureFormWebView() {
+        if (metaFormWebView == null) {
+            metaFormWebView = createWebView(META_COPYRIGHT_URL, isProton = false).also {
+                stageFrame.addView(
+                    it,
+                    FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.MATCH_PARENT
+                    )
+                )
+            }
+        }
+        metaFormWebView?.visibility = View.VISIBLE
+        protonMailWebView?.visibility = View.GONE
+        val currentUrl = metaFormWebView?.url
+        if (currentUrl.isNullOrBlank() || currentUrl == "about:blank") {
+            metaFormWebView?.loadUrl(META_COPYRIGHT_URL)
+        }
+    }
+
+    private fun ensureMailWebView() {
+        if (protonMailWebView == null) {
+            protonMailWebView = createWebView(PROTON_MAIL_URL, isProton = true).also {
+                stageFrame.addView(
+                    it,
+                    FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.MATCH_PARENT
+                    )
+                )
+            }
+        }
+        protonMailWebView?.visibility = View.VISIBLE
+        metaFormWebView?.visibility = View.GONE
+        val currentUrl = protonMailWebView?.url
+        if (currentUrl.isNullOrBlank() || currentUrl == "about:blank") {
+            protonMailWebView?.loadUrl(PROTON_MAIL_URL)
+        }
+    }
+
+    private fun createWebView(initialUrl: String, isProton: Boolean): WebView = WebView(this).apply {
+        setBackgroundColor(Color.parseColor("#0B0F19"))
         settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true
             databaseEnabled = true
-            allowFileAccess = true
-            allowContentAccess = true
+            loadsImagesAutomatically = true
+            mediaPlaybackRequiresUserGesture = false
             setSupportMultipleWindows(true)
             javaScriptCanOpenWindowsAutomatically = true
-            loadWithOverviewMode = true
+            cacheMode = WebSettings.LOAD_DEFAULT
             useWideViewPort = true
-            mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
-            userAgentString = "Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36"
+            loadWithOverviewMode = true
+            userAgentString = "Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
         }
-            val webViewTarget = this
+
         CookieManager.getInstance().apply {
             setAcceptCookie(true)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-                setAcceptThirdPartyCookies(webViewTarget, true)
+                setAcceptThirdPartyCookies(this@apply.let { this@WebView }, true)
             }
+            flush()
         }
 
         webChromeClient = object : WebChromeClient() {
@@ -800,144 +1080,81 @@ class MainActivity : Activity() {
                 isUserGesture: Boolean,
                 resultMsg: Message?
             ): Boolean {
-                val transport = resultMsg?.obj as? WebView.WebViewTransport ?: return false
-                transport.webView = view
-                resultMsg.sendToTarget()
+                val targetUrl = view?.hitTestResult?.extra
+                if (!targetUrl.isNullOrBlank()) {
+                    view.loadUrl(targetUrl)
+                }
+                return false
+            }
+        }
+
+        webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(view: WebView?, url: String?): Boolean {
+                if (url.isNullOrBlank()) return false
+                if (url.startsWith("http://") || url.startsWith("https://")) {
+                    return false
+                }
+                try {
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                } catch (_: Exception) {
+                    // Ignore unsupported external schemes
+                }
                 return true
             }
-        }
-        webViewClient = object : WebViewClient() {
-            @Deprecated("Deprecated in Java")
-            override fun shouldOverrideUrlLoading(view: WebView?, u: String?): Boolean {
-                if (u.isNullOrBlank() || u.startsWith("http://") || u.startsWith("https://")) return false
-                return try {
-                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(u)))
-                    true
-                } catch (_: Exception) {
-                    true
+
+            override fun onPageFinished(view: WebView?, url: String?) {
+                super.onPageFinished(view, url)
+                CookieManager.getInstance().flush()
+                if (isProton && !url.isNullOrBlank() && (url.contains("mail.proton.me") || url.contains("inbox"))) {
+                    protonLoggedIn = true
+                    prefs.edit().putBoolean("proton_logged_in", true).apply()
+                    if (currentMode == ScreenMode.PROTON_MAIL) {
+                        rebuildTopBar()
+                    }
+                }
+            }
+
+            @Suppress("DEPRECATION")
+            override fun onReceivedError(
+                view: WebView?,
+                errorCode: Int,
+                description: String?,
+                failingUrl: String?
+            ) {
+                super.onReceivedError(view, errorCode, description, failingUrl)
+                if (description?.contains("ERR_CACHE_MISS", ignoreCase = true) == true || errorCode == ERROR_UNKNOWN) {
+                    view?.settings?.cacheMode = WebSettings.LOAD_NO_CACHE
+                    val target = failingUrl ?: initialUrl
+                    view?.postDelayed({ view.loadUrl(target) }, 250L)
                 }
             }
         }
-        loadUrl(url)
+
+        loadUrl(initialUrl)
     }
 
-    private fun ensureFormWebView() {
-        if (metaFormWebView == null) {
-            metaFormWebView = createWebView(META_COPYRIGHT_URL).apply {
-                visibility = View.GONE
+    private fun saveQrDrawableToDownloads(): Boolean {
+        val qrId = resources.getIdentifier("qr_payment", "drawable", packageName)
+        if (qrId == 0) return false
+        return try {
+            val drawable = resources.getDrawable(qrId, theme)
+            val width = if (drawable.intrinsicWidth > 0) drawable.intrinsicWidth else 600
+            val height = if (drawable.intrinsicHeight > 0) drawable.intrinsicHeight else 600
+            val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(bitmap)
+            drawable.setBounds(0, 0, canvas.width, canvas.height)
+            drawable.draw(canvas)
+
+            val downloadsDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+            if (!downloadsDir.exists()) downloadsDir.mkdirs()
+            val file = File(downloadsDir, "metacopyright_payment_qr.png")
+            FileOutputStream(file).use { out ->
+                bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+                out.flush()
             }
-            stageFrame.addView(metaFormWebView, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+            true
+        } catch (_: Exception) {
+            false
         }
-        metaFormWebView?.visibility = View.VISIBLE
-    }
-
-    private fun ensureMailWebView() {
-        if (protonMailWebView == null) {
-            protonMailWebView = createWebView(PROTON_MAIL_URL).apply {
-                visibility = View.GONE
-            }
-            stageFrame.addView(protonMailWebView, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-        }
-        protonMailWebView?.visibility = View.VISIBLE
-    }
-
-    private fun renderVpnProxyScreen() {
-        contentContainer.removeAllViews()
-        val card = glassCard("#0E6E47")
-        card.addView(TextView(this).apply {
-            text = "VPN & Proxy Status"
-            setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(18f))
-            setTypeface(typeface, Typeface.BOLD)
-            setTextColor(primaryTextColor())
-        })
-        card.addView(TextView(this).apply {
-            text = "Node: $selectedProxyNode\nStatus: ${if (vpnConnected) "Connected" else "Disconnected"}"
-            setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(13.5f))
-            setTextColor(secondaryTextColor())
-            setPadding(0, dp(6), 0, dp(12))
-        })
-
-        val nodes = listOf(
-            "Singapore Edge #01 (18 ms)",
-            "Mumbai Shield #02 (24 ms)",
-            "Frankfurt Relay #04 (96 ms)"
-        )
-        for (node in nodes) {
-            card.addView(pillBtn(node, if (selectedProxyNode == node) "#0E6E47" else "#38BDF8") {
-                selectedProxyNode = node
-                prefs.edit().putString("proxy_node", node).apply()
-                renderScreen()
-            }.apply {
-                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                    bottomMargin = dp(8)
-                }
-            })
-        }
-
-        card.addView(actionBtn(if (vpnConnected) "Disconnect" else "Connect VPN / Proxy", if (vpnConnected) "#DC2626" else "#0E6E47") {
-            vpnConnected = !vpnConnected
-            prefs.edit().putBoolean("vpn_connected", vpnConnected).apply()
-            renderScreen()
-        })
-        contentContainer.addView(card)
-    }
-
-    private fun renderTextGeneratorScreen() {
-        contentContainer.removeAllViews()
-        val card = glassCard("#0E6E47")
-        card.addView(TextView(this).apply {
-            text = "Copyright Text Generator (${templateIndex + 1}/${copyrightTemplates.size})"
-            setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(18f))
-            setTypeface(typeface, Typeface.BOLD)
-            setTextColor(primaryTextColor())
-        })
-        card.addView(TextView(this).apply {
-            text = "YouTube-to-Facebook Copyright Notice Templates"
-            setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(12.5f))
-            setTextColor(secondaryTextColor())
-            setPadding(0, dp(2), 0, dp(10))
-        })
-
-        val box = glassCard().apply {
-            setPadding(dp(12), dp(12), dp(12), dp(12))
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                bottomMargin = dp(12)
-            }
-        }
-        box.addView(TextView(this).apply {
-            text = copyrightTemplates[templateIndex]
-            setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(13.5f))
-            setTextColor(primaryTextColor())
-        })
-        card.addView(box)
-
-        val navRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                bottomMargin = dp(8)
-            }
-        }
-        navRow.addView(pillBtn("← Previous", "#38BDF8") {
-            templateIndex = if (templateIndex - 1 < 0) copyrightTemplates.lastIndex else templateIndex - 1
-            renderScreen()
-        }.apply {
-            layoutParams = LinearLayout.LayoutParams(0, dp(42), 1f).apply { rightMargin = dp(6) }
-        })
-        navRow.addView(pillBtn("Next Template →", "#2563EB") {
-            templateIndex = (templateIndex + 1) % copyrightTemplates.size
-            renderScreen()
-        }.apply {
-            layoutParams = LinearLayout.LayoutParams(0, dp(42), 1f).apply { leftMargin = dp(6) }
-        })
-        card.addView(navRow)
-
-        card.addView(actionBtn("Copy Notice Text", "#0E6E47") {
-            copyToClipboard("Copyright Notice #${templateIndex + 1}", copyrightTemplates[templateIndex])
-        }.apply {
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-        })
-        contentContainer.addView(card)
     }
 }
-
-        
