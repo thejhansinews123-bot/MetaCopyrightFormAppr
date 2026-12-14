@@ -21,9 +21,7 @@ import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.os.Environment
 import android.provider.Settings
-import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -43,8 +41,6 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
-import java.io.File
-import java.io.FileOutputStream
 
 class MainActivity : Activity() {
 
@@ -83,6 +79,8 @@ class MainActivity : Activity() {
     private var protonSessionActive = false
     private var codeRequestedFromForm = false
     private var codeCopiedInProton = false
+    private var vpnConnected = false
+    private var selectedProxyNode = "Singapore Edge #01 (18 ms)"
 
     private val prefs by lazy {
         getSharedPreferences("metacopyright_studio_prefs", Context.MODE_PRIVATE)
@@ -113,6 +111,8 @@ class MainActivity : Activity() {
 
         bgIndex = prefs.getInt("bg_index", 0).coerceIn(0, bgImages.lastIndex)
         isDarkTheme = prefs.getBoolean("dark_theme", false)
+        vpnConnected = prefs.getBoolean("vpn_connected", false)
+        selectedProxyNode = prefs.getString("proxy_node", selectedProxyNode) ?: selectedProxyNode
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
             window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
@@ -281,7 +281,6 @@ class MainActivity : Activity() {
             }
             canvas.drawPath(bodyPath, bodyPaint)
 
-            // Prismatic accent highlight
             val prismPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 style = Paint.Style.STROKE
                 strokeWidth = (w * 0.045f).coerceAtLeast(1.5f)
@@ -307,7 +306,6 @@ class MainActivity : Activity() {
                 prismPaint
             )
 
-            // Leaf
             val leafPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = Color.parseColor("#0F172A")
             }
@@ -331,6 +329,7 @@ class MainActivity : Activity() {
         for (name in names) {
             val id = resources.getIdentifier(name, "drawable", packageName)
             if (id != 0) {
+                @Suppress("DEPRECATION")
                 val d = resources.getDrawable(id)
                 if (d != null) return d
             }
@@ -568,489 +567,4 @@ class MainActivity : Activity() {
             if (codeRequestedFromForm) {
                 stripRow.addView(
                     liquidGlassPillButton("Switch to Proton Mail →", "#8B5CF6") {
-                        currentMode = ScreenMode.PROTON_MAIL
-                        renderScreen()
-                    }.apply {
-                   
-    private fun renderHomeScreen() {
-        contentContainer.removeAllViews()
-
-        val paymentSubmitted = prefs.getBoolean("payment_submitted", false)
-        val accessUnlocked = prefs.getBoolean("access_unlocked", false)
-
-        val planCard = glassCard(20, 16, 16, if (paymentSubmitted) "#16A34A" else "#EAB308").apply {
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = dp(14) }
-        }
-
-        if (paymentSubmitted) {
-            val row = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-            }
-            val badge = TextView(this).apply {
-                text = "✓"
-                setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(22f))
-                setTypeface(typeface, Typeface.BOLD)
-                setTextColor(Color.WHITE)
-                gravity = Gravity.CENTER
-                background = GradientDrawable().apply {
-                    shape = GradientDrawable.OVAL
-                    setColor(Color.parseColor("#16A34A"))
-                }
-                layoutParams = LinearLayout.LayoutParams(dp(46), dp(46)).apply {
-                    rightMargin = dp(12)
-                }
-            }
-            val textCol = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-            }
-            textCol.addView(TextView(this).apply {
-                text = "Payment Request Submitted"
-                setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(17f))
-                setTypeface(typeface, Typeface.BOLD)
-                setTextColor(primaryTextColor())
-            })
-            textCol.addView(TextView(this).apply {
-                text = "You will get your access key within 1–48 business hours."
-                setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(13f))
-                setTextColor(secondaryTextColor())
-                setPadding(0, dp(3), 0, 0)
-            })
-            row.addView(badge)
-            row.addView(textCol)
-            planCard.addView(row)
-        } else {
-            val badge = TextView(this).apply {
-                text = "👑  Premium Plan"
-                setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(12f))
-                setTypeface(typeface, Typeface.BOLD)
-                setTextColor(Color.parseColor("#1E293B"))
-                background = GradientDrawable().apply {
-                    cornerRadius = dp(12).toFloat()
-                    setColor(Color.parseColor("#FDE047"))
-                }
-                setPadding(dp(10), dp(4), dp(10), dp(4))
-                layoutParams = LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT
-                ).apply { bottomMargin = dp(8) }
-            }
-            planCard.addView(badge)
-
-            val priceRow = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-            }
-            val priceCol = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-            }
-            priceCol.addView(TextView(this).apply {
-                text = "₹359 / 1 Month"
-                setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(22f))
-                setTypeface(typeface, Typeface.BOLD)
-                setTextColor(primaryTextColor())
-            })
-            priceCol.addView(TextView(this).apply {
-                text = "Unlock Premium Features"
-                setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(12.5f))
-                setTextColor(secondaryTextColor())
-            })
-            val subBtn = solidActionButton("Subscribe Now →", "#15803D") {
-                currentMode = ScreenMode.PAYMENT
-                renderScreen()
-            }
-            priceRow.addView(priceCol)
-            priceRow.addView(subBtn)
-            planCard.addView(priceRow)
-        }
-        contentContainer.addView(planCard)
-
-        contentContainer.addView(buildFeatureTilePair(
-            leftTitle = "Secure VPN",
-            leftIcon = "🛡",
-            leftTint = "#2563EB",
-            leftClick = {
-                currentMode = ScreenMode.VPN_PROXY
-                renderScreen()
-            },
-            rightTitle = "Proxy Service",
-            rightIcon = "🗄",
-            rightTint = "#8B5CF6",
-            rightClick = {
-                currentMode = ScreenMode.VPN_PROXY
-                renderScreen()
-            }
-        ))
-
-        contentContainer.addView(buildFeatureTilePair(
-            leftTitle = "Emails",
-            leftIcon = "✉",
-            leftTint = "#16A34A",
-            leftClick = {
-                currentMode = ScreenMode.PROTON_MAIL
-                renderScreen()
-            },
-            rightTitle = "Monitoring Tools",
-            rightIcon = "📈",
-            rightTint = "#EA580C",
-            rightClick = {
-                currentMode = ScreenMode.MONITORING
-                renderScreen()
-            }
-        ))
-
-        val strikeCard = glassCard(18, 16, 14, "#0EA5E9").apply {
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = dp(12) }
-            setOnClickListener {
-                currentMode = ScreenMode.COPYRIGHT_FORM
-                renderScreen()
-            }
-        }
-        val strikeRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        strikeRow.addView(ImageView(this).apply {
-            setImageDrawable(resolveBrandLogoDrawable())
-            scaleType = ImageView.ScaleType.CENTER_CROP
-            layoutParams = LinearLayout.LayoutParams(dp(42), dp(42)).apply {
-                rightMargin = dp(12)
-            }
-        })
-        val strikeCol = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-        }
-        strikeCol.addView(TextView(this).apply {
-            text = "$BRAND_NAME Strike"
-            setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(16f))
-            setTypeface(typeface, Typeface.BOLD)
-            setTextColor(primaryTextColor())
-        })
-        strikeCol.addView(TextView(this).apply {
-            text = "Open Meta Copyright Form in-app"
-            setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(12f))
-            setTextColor(secondaryTextColor())
-        })
-        strikeRow.addView(strikeCol)
-        strikeRow.addView(
-            liquidGlassPillButton("BG", "#64748B") {
-                bgIndex = (bgIndex + 1) % bgImages.size
-                prefs.edit().putInt("bg_index", bgIndex).apply()
-                renderScreen()
-            }.apply {
-                layoutParams = LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                    dp(34)
-                ).apply { rightMargin = dp(8) }
-            }
-        )
-        strikeRow.addView(TextView(this).apply {
-            text = ">"
-            setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(20f))
-            setTextColor(secondaryTextColor())
-        })
-        strikeCard.addView(strikeRow)
-        contentContainer.addView(strikeCard)
-
-        val keyCard = glassCard(20, 16, 16).apply {
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = dp(14) }
-        }
-        val keyTop = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = dp(12) }
-        }
-        keyTop.addView(TextView(this).apply {
-            text = "🔑"
-            setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(22f))
-            gravity = Gravity.CENTER
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(Color.parseColor("#3338BDF8"))
-            }
-            layoutParams = LinearLayout.LayoutParams(dp(48), dp(48)).apply {
-                rightMargin = dp(12)
-            }
-        })
-        val keyTitles = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        keyTitles.addView(TextView(this).apply {
-            text = "Enter Access Key"
-            setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(17f))
-            setTypeface(typeface, Typeface.BOLD)
-            setTextColor(primaryTextColor())
-        })
-        keyTitles.addView(TextView(this).apply {
-            text = if (accessUnlocked) "Premium account active" else "Login to your premium account"
-            setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(12.5f))
-            setTextColor(secondaryTextColor())
-        })
-        keyTop.addView(keyTitles)
-        keyCard.addView(keyTop)
-
-        val etKey = EditText(this).apply {
-            hint = "🔒  Enter your access key"
-            setText(prefs.getString("saved_access_key", "") ?: "")
-            setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(14f))
-            setTextColor(primaryTextColor())
-            setHintTextColor(Color.parseColor("#94A3B8"))
-            setSingleLine(true)
-            setPadding(dp(14), dp(12), dp(14), dp(12))
-            background = GradientDrawable().apply {
-                cornerRadius = dp(14).toFloat()
-                setColor(Color.parseColor(if (isDarkTheme) "#991E293B" else "#E6F8FAFC"))
-                setStroke(dp(1), Color.parseColor("#5594A3B8"))
-            }
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = dp(12) }
-        }
-        keyCard.addView(etKey)
-
-        keyCard.addView(
-            solidActionButton("➔  Login", "#15803D") {
-                val keyVal = etKey.text.toString().trim()
-                if (keyVal.isEmpty()) {
-                    Toast.makeText(this, "Enter access key first", Toast.LENGTH_SHORT).show()
-                } else {
-                    prefs.edit()
-                        .putString("saved_access_key", keyVal)
-                        .putBoolean("access_unlocked", true)
-                        .apply()
-                    Toast.makeText(this, "Access key saved & unlocked", Toast.LENGTH_SHORT).show()
-                    renderScreen()
-                }
-            }.apply {
-                layoutParams = LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    dp(46)
-                )
-            }
-        )
-        contentContainer.addView(keyCard)
-
-        val detailsCard = glassCard(18, 16, 14).apply {
-            setOnClickListener { showSupportChannelsDialog() }
-        }
-        val dRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        dRow.addView(TextView(this).apply {
-            text = "ℹ"
-            setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(18f))
-            setTypeface(typeface, Typeface.BOLD)
-            setTextColor(Color.WHITE)
-            gravity = Gravity.CENTER
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(Color.parseColor("#1D4ED8"))
-            }
-            layoutParams = LinearLayout.LayoutParams(dp(28), dp(28)).apply {
-                rightMargin = dp(10)
-            }
-        })
-        val dCol = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-        }
-        dCol.addView(TextView(this).apply {
-            text = "Details"
-            setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(15.5f))
-            setTypeface(typeface, Typeface.BOLD)
-            setTextColor(primaryTextColor())
-        })
-        dCol.addView(TextView(this).apply {
-            text = "Your subscription includes premium access to all features with secure and reliable services."
-            setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(12.5f))
-            setTextColor(secondaryTextColor())
-            setPadding(0, dp(2), 0, 0)
-        })
-        dRow.addView(dCol)
-        dRow.addView(TextView(this).apply {
-            text = ">"
-            setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(20f))
-            setTextColor(secondaryTextColor())
-        })
-        detailsCard.addView(dRow)
-        contentContainer.addView(detailsCard)
-    }
-
-    private fun buildFeatureTilePair(
-        leftTitle: String,
-        leftIcon: String,
-        leftTint: String,
-        leftClick: () -> Unit,
-        rightTitle: String,
-        rightIcon: String,
-        rightTint: String,
-        rightClick: () -> Unit
-    ): LinearLayout {
-        val row = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            weightSum = 2f
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = dp(12) }
-        }
-
-        fun makeTile(
-            title: String,
-            icon: String,
-            tint: String,
-            click: () -> Unit,
-            marginRight: Int,
-            marginLeft: Int
-        ): LinearLayout {
-            return glassCard(16, 12, 12, tint).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
-                    rightMargin = dp(marginRight)
-                    leftMargin = dp(marginLeft)
-                }
-                setOnClickListener { click() }
-                addView(TextView(this@MainActivity).apply {
-                    text = icon
-                    setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(20f))
-                    gravity = Gravity.CENTER
-                    background = GradientDrawable().apply {
-                        cornerRadius = dp(12).toFloat()
-                        setColor(Color.parseColor("#33" + tint.removePrefix("#")))
-                    }
-                    layoutParams = LinearLayout.LayoutParams(dp(42), dp(42)).apply {
-                        rightMargin = dp(10)
-                    }
-                })
-                addView(TextView(this@MainActivity).apply {
-                    text = title
-                    setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(14f))
-                    setTypeface(typeface, Typeface.BOLD)
-                    setTextColor(primaryTextColor())
-                    maxLines = 2
-                    ellipsize = TextUtils.TruncateAt.END
-                })
-            }
-        }
-
-        row.addView(makeTile(leftTitle, leftIcon, leftTint, leftClick, 6, 0))
-        row.addView(makeTile(rightTitle, rightIcon, rightTint, rightClick, 0, 6))
-        return row
-    }
-
-    private fun renderPaymentScreen() {
-        contentContainer.removeAllViews()
-
-        val card = glassCard(20, 16, 18, "#16A34A")
-        card.addView(TextView(this).apply {
-            text = "₹359 / 1 Month"
-            setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(22f))
-            setTypeface(typeface, Typeface.BOLD)
-            setTextColor(primaryTextColor())
-            gravity = Gravity.CENTER
-        })
-        card.addView(TextView(this).apply {
-            text = "Unlock Premium Features"
-            setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(13f))
-            setTextColor(secondaryTextColor())
-            gravity = Gravity.CENTER
-            setPadding(0, dp(4), 0, dp(14))
-        })
-
-        val qrBox = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(dp(16), dp(18), dp(16), dp(18))
-            background = GradientDrawable().apply {
-                cornerRadius = dp(14).toFloat()
-                setColor(Color.WHITE)
-            }
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = dp(12) }
-        }
-        val qrResId = resources.getIdentifier("qr_payment", "drawable", packageName)
-        if (qrResId != 0) {
-            qrBox.addView(ImageView(this).apply {
-                setImageResource(qrResId)
-                layoutParams = LinearLayout.LayoutParams(dp(190), dp(190))
-            })
-        } else {
-            qrBox.addView(TextView(this).apply {
-                text = "▣  SCAN QR FOR ₹359  ▣"
-                setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(15f))
-                setTypeface(typeface, Typeface.BOLD)
-                setTextColor(Color.parseColor("#0F172A"))
-                gravity = Gravity.CENTER
-            })
-        }
-        card.addView(qrBox)
-
-        card.addView(
-            solidActionButton("⬇  Download QR", "#15803D") {
-                try {
-                    val baseDir = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: filesDir
-                    if (!baseDir.exists()) baseDir.mkdirs()
-                    val qrFile = File(baseDir, "metacopyright_qr_359.txt")
-                    FileOutputStream(qrFile).use {
-                        it.write("$BRAND_NAME Plan: ₹359 / 1 Month\nQR Reference: MC-QR-359".toByteArray(Charsets.UTF_8))
-                    }
-                    Toast.makeText(this, "Saved ${qrFile.name}", Toast.LENGTH_LONG).show()
-                } catch (e: Exception) {
-                    Toast.makeText(this, "QR save failed: ${e.message}", Toast.LENGTH_SHORT).show()
-                }
-            }.apply {
-                layoutParams = LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    dp(44)
-                ).apply { bottomMargin = dp(14) }
-            }
-        )
-
-        val etUtr = EditText(this).apply {
-            hint = "Enter UTR / Transaction ID"
-            setText(prefs.getString("payment_utr", "") ?: "")
-            setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(14f))
-            setTextColor(primaryTextColor())
-            setHintTextColor(Color.parseColor("#94A3B8"))
-            setSingleLine(true)
-            setPadding(dp(12), dp(11), dp(12), dp(11))
-            background = GradientDrawable().apply {
-                cornerRadius = dp(12).toFloat()
-                setColor(Color.parseColor(if (isDarkTheme) "#991E293B" else "#F8FAFC"))
-                setStroke(dp(1), Color.parseColor("#5594A3B8"))
-            }
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = dp(10) }
-        }
-        card.addView(etUtr)
-
-        val etPayMail = EditText(this).apply {
-            hint = "Give your working mail for access key"
-            setText(prefs.getString("payment_mail", "") ?: "")
-            setTextSize(TypedValue.COMPLEX_UNIT_PX, sp(14f))
-            setTextColor(primaryTextColor())
-            setHintTextColor(Color.parseColor("#94A3B8"))
-            setSingleLine(true)
-            setPadding(dp(12), dp(11), dp(12), dp(11))
-            background = GradientDrawable().apply {
-                cornerR
+                  
