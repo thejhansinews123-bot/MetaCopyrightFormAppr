@@ -1069,7 +1069,7 @@ class MainActivity : Activity() {
                         CookieManager.getInstance().apply {
             setAcceptCookie(true)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-                setAcceptThirdPartyCookies(this@WebView, true)
+                setAcceptThirdPartyCookies(webView, true)
             }
             flush()
         }
