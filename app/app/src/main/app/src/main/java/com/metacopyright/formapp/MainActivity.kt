@@ -75,7 +75,6 @@ class MainActivity : Activity() {
     private var isDarkTheme = false
     private var currentMode = ScreenMode.HOME
 
-    // Workflow states
     private var protonSessionActive = false
     private var codeRequestedFromForm = false
     private var codeCopiedInProton = false
@@ -198,6 +197,7 @@ class MainActivity : Activity() {
         renderScreen()
     }
 
+    @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
         when (currentMode) {
             ScreenMode.COPYRIGHT_FORM -> {
@@ -567,4 +567,4 @@ class MainActivity : Activity() {
             if (codeRequestedFromForm) {
                 stripRow.addView(
                     liquidGlassPillButton("Switch to Proton Mail →", "#8B5CF6") {
-                  
+   
