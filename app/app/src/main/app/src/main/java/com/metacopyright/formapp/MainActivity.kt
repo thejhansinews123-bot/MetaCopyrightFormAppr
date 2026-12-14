@@ -8,9 +8,11 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.ColorFilter
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.PixelFormat
 import android.graphics.Shader
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
@@ -114,6 +116,7 @@ class MainActivity : Activity() {
         selectedProxyNode = prefs.getString("proxy_node", selectedProxyNode) ?: selectedProxyNode
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            @Suppress("DEPRECATION")
             window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
             window.statusBarColor = Color.parseColor("#0F172A")
             window.navigationBarColor = Color.parseColor("#0F172A")
@@ -216,7 +219,10 @@ class MainActivity : Activity() {
                     renderScreen()
                 }
             }
-            ScreenMode.HOME -> super.onBackPressed()
+            ScreenMode.HOME -> {
+                @Suppress("DEPRECATION")
+                super.onBackPressed()
+            }
             else -> {
                 currentMode = ScreenMode.HOME
                 renderScreen()
@@ -319,9 +325,9 @@ class MainActivity : Activity() {
         }
 
         override fun setAlpha(alpha: Int) {}
-        override fun setColorFilter(colorFilter: android.graphics.ColorFilter?) {}
+        override fun setColorFilter(colorFilter: ColorFilter?) {}
         @Deprecated("Deprecated in Java")
-        override fun getOpacity(): Int = android.graphics.PixelFormat.TRANSLUCENT
+        override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
     }
 
     private fun resolveBrandLogoDrawable(): Drawable {
@@ -564,7 +570,4 @@ class MainActivity : Activity() {
                 }
             )
 
-            if (codeRequestedFromForm) {
-                stripRow.addView(
-                    liquidGlassPillButton("Switch to Proton Mail →", "#8B5CF6") {
-   
+            
