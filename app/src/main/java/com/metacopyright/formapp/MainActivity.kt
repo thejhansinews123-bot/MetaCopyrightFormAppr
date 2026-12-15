@@ -17,7 +17,6 @@ import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.core.view.setMargins
-enum class AppScreen {
 import android.os.Bundle
 import android.graphics.drawable.GradientDrawable
 import androidx.appcompat.app.AppCompatActivity
