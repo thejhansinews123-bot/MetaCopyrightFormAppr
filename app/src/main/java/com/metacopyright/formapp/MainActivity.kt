@@ -18,6 +18,11 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.core.view.setMargins
 enum class AppScreen {
+import android.os.Bundle
+import android.graphics.drawable.GradientDrawable
+import androidx.appcompat.app.AppCompatActivity
+
+enum class AppScreen {
     AUTH,
     HOME,
     REELS,
@@ -33,6 +38,97 @@ enum class AppScreen {
     LEADERBOARD
 }
 
+enum class ScreenWallpaperTheme(val isLightSurface: Boolean) {
+    AUTH_GLASS(false),
+    HOME_SILK_CROSS(true),
+    REELS_WALL(false),
+    CHAT_GLASS(true),
+    BLUE_SWORD_HUB(false),
+    PROTON_MAIL_VAULT(true),
+    COPYRIGHT_DESK(true),
+    MONITORING_RADAR(false),
+    LEADERBOARD_MISTY_SKY(true)
+}
+
+data class UserProfileItem(
+    val id: String,
+    val username: String,
+    val displayName: String,
+    val bio: String = "",
+    val storiesCount: Int = 0,
+    val likesCount: Int = 0,
+    val dealsCount: Int = 0,
+    val accountsRemoved: Int = 0,
+    val accountsUnbanned: Int = 0,
+    val verified: Boolean = false,
+    val gifts: MutableList<String> = mutableListOf(),
+    val storyCaptions: MutableList<String> = mutableListOf()
+)
+
+abstract class BaseGlassActivity : AppCompatActivity() {
+    protected var currentScreen: AppScreen = AppScreen.AUTH
+    protected var currentTheme: ScreenWallpaperTheme = ScreenWallpaperTheme.AUTH_GLASS
+    protected lateinit var contentLayer: FrameLayout
+    protected lateinit var navBarContainer: LinearLayout
+
+    protected fun dp(value: Int): Int {
+        return (value * resources.displayMetrics.density).toInt()
+    }
+
+    protected fun pillDrawable(
+        bgColor: Int,
+        radiusDp: Float,
+        strokeColor: Int = Color.TRANSPARENT
+    ): GradientDrawable {
+        return GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            setColor(bgColor)
+            cornerRadius = radiusDp * resources.displayMetrics.density
+            if (strokeColor != Color.TRANSPARENT) {
+                setStroke(dp(1), strokeColor)
+            }
+        }
+    }
+
+    protected fun applyScreenWallpaper(theme: ScreenWallpaperTheme) {
+        currentTheme = theme
+        if (::contentLayer.isInitialized) {
+            contentLayer.setBackgroundColor(
+                if (theme.isLightSurface) Color.parseColor("#F1F5F9") else Color.parseColor("#0B1120")
+            )
+        }
+    }
+
+    protected fun ensureBaseShell() {
+        if (!::contentLayer.isInitialized || !::navBarContainer.isInitialized) {
+            val root = FrameLayout(this)
+            contentLayer = FrameLayout(this).apply {
+                layoutParams = FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT
+                )
+            }
+            navBarContainer = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER
+                visibility = View.GONE
+                layoutParams = FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    dp(58),
+                    Gravity.BOTTOM
+                ).apply {
+                    setMargins(dp(16), dp(8), dp(16), dp(16))
+                }
+            }
+            root.addView(contentLayer)
+            root.addView(navBarContainer)
+            setContentView(root)
+        }
+    }
+
+    abstract fun navigateTo(screen: AppScreen)
+    abstract fun openChatCreationSheet(defaultMode: String)
+}
 abstract class AuthAndProfileActivity : BaseGlassActivity() {
 
     protected val usersDirectory: MutableList<UserProfileItem> = mutableListOf(
