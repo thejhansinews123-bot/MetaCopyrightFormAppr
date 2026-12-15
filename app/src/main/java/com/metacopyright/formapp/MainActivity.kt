@@ -70,12 +70,22 @@ class MainActivity : Activity() {
     private var viewedProfileUserKey: String? = "self"
     private var searchQueryText: String = ""
 
-    override fun onCreate(savedInstanceState: Bundle?) {
+        override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        seedDefaultIdentityIfNeeded()
-        buildBaseLayout()
-        renderScreen()
+        try {
+            prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            seedDefaultIdentityIfNeeded()
+            buildBaseLayout()
+            renderScreen()
+        } catch (e: Exception) {
+            setContentView(TextView(this).apply {
+                text = "Launch Error:\n${e::class.java.simpleName}: ${e.message}\n\n${e.stackTraceToString().take(1000)}"
+                setTextColor(Color.WHITE)
+                setBackgroundColor(Color.parseColor("#7F1D1D"))
+                textSize = 12f
+                setPadding(32, 48, 32, 48)
+            })
+        }
     }
 
     private fun seedDefaultIdentityIfNeeded() {
