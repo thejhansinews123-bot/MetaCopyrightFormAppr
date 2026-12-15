@@ -288,9 +288,9 @@ class MainActivity : Activity() {
             ).apply { topMargin = dp(10) }
         }
 
-        val tabs = listOf(
+                val tabs = listOf(
             Triple("🏠", ScreenMode.HOME, "Home"),
-            Triple("🎬", ScreenMode.Reels, "Reels"),
+            Triple("🎬", ScreenMode.MONITORING, "Reels"),
             Triple("💬", ScreenMode.CHAT, "Chat"),
             Triple("🔍", ScreenMode.SEARCH, "Search"),
             Triple("👤", ScreenMode.PROFILE, "Profile")
