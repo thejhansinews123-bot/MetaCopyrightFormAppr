@@ -2836,7 +2836,69 @@ class MainActivity : Activity() {
 
     private fun renderChatListScreen() {
         applyWallpaper("bg_home_silk", "#F8FAFC", "#E2E8F0", showCross = false)
-                   "        }
+val root = FrameLayout(this).apply { layoutParams = matchParams() } 
+        val col = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), dp(26), dp(14), dp(104))
+        }
+
+        val topBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        topBar.addView(TextView(this).apply {
+            text = "Chats"
+            textSize = 24f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.parseColor("#0F172A"))
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        })
+        topBar.addView(TextView(this).apply {
+            text = "Admin ($adminAlertCounter)"
+            textSize = 12f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.WHITE)
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            background = pillDrawable("#0F172A", 20f)
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { rightMargin = dp(8) }
+            setOnClickListener { showAdminAlertsDialog() }
+        })
+        topBar.addView(circleGlassBtn("+", "#2563EB", "#88FFFFFF", Color.WHITE, dp(42)) {
+            showChatPlusMenu()
+        })
+        col.addView(topBar)
+
+        val folderList = (listOf("All", "Personal", "Groups", "Broadcast") + getCustomFolders()).distinct()
+        val fScroll = HorizontalScrollView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(12) }
+        }
+        val fRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        folderList.forEach { folder ->
+            val selected = activeFolder.equals(folder, ignoreCase = true)
+            fRow.addView(TextView(this).apply {
+                text = folder
+                textSize = 13f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(if (selected) Color.WHITE else Color.parseColor("#1E293B"))
+                setPadding(dp(16), dp(8), dp(16), dp(8))
+                background = if (selected) pillDrawable("#2563EB", 20f) else glassPanel("#D9FFFFFF", "#88FFFFFF", 20f)
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { rightMargin = dp(8) }
+                setOnClickListener {
+                    activeFolder = folder
+                    renderCurrentMode()
+                }
+            })
+        }
+        
                 fScroll.addView(fRow)
         col.addView(fScroll)
 
