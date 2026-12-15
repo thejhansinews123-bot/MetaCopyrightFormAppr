@@ -17,6 +17,21 @@ import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.core.view.setMargins
+enum class AppScreen {
+    AUTH,
+    HOME,
+    REELS,
+    CHAT,
+    CHAT_THREAD,
+    SEARCH,
+    PROFILE,
+    BLUE_SWORD,
+    PROTON_MAIL,
+    COPYRIGHT_FORM,
+    COPYRIGHT_TEXTS,
+    MONITORING,
+    LEADERBOARD
+}
 
 abstract class AuthAndProfileActivity : BaseGlassActivity() {
 
