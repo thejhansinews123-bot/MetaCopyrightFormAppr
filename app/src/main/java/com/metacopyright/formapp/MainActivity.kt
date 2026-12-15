@@ -1978,7 +1978,7 @@ class MainActivity : Activity() {
         })
         col.addView(topBar)
 
-        val folders = listOf("All", "Personal", "TEREX", "Groups", "Broadcast") + customFolders()
+                val folders: List<String> = (listOf("All", "Personal", "TEREX", "Groups", "Broadcast") + customFolders()).distinct()
         val folderScroll = HorizontalScrollView(this).apply {
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -1986,7 +1986,7 @@ class MainActivity : Activity() {
             ).apply { topMargin = 16 }
         }
         val folderRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        folders.distinct().forEach { f ->
+        folders.forEach { f ->
             val selected = activeChatFolder == f
             folderRow.addView(TextView(this).apply {
                 text = f
