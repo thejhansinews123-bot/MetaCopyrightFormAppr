@@ -2013,7 +2013,7 @@ abstract class AuthAndProfileActivity : BaseGlassActivity() {
         }
     }
 
-    override fun navigateTo(screen: AppScreen) {
+        override fun navigateTo(screen: AppScreen) {
         currentScreen = screen
         renderBottomNavigation()
         when (screen) {
