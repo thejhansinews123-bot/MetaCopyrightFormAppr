@@ -35,13 +35,14 @@ import java.io.FileOutputStream
 class MainActivity : Activity() {
 
     enum class ScreenMode {
-        HOME,
-        MONITORING,
-        CHAT,
-        SEARCH,
-        PROFILE,
-        EDIT_PROFILE,
-        META_COPYRIGHT
+    LOGIN,
+    HOME,
+    MONITORING,
+    CHAT,
+    SEARCH,
+    PROFILE,
+    EDIT_PROFILE,
+    META_COPYRIGHT
     }
 
     private data class GiftCatalogItem(
@@ -995,12 +996,12 @@ class MainActivity : Activity() {
         } catch (_: Exception) {
             JSONArray()
         }
-        for (i in 0 until allMsgs.length()) {
+                for (i in 0 until allMsgs.length()) {
             val m = allMsgs.optJSONObject(i) ?: continue
             if (m.optString("peer") != activePeer) continue
-            val text = m.optString("text")
-            msgCol.addView(TextView(this).apply {
-                text = "You: $text"
+            val msgBody = m.optString("text")
+            val bubble = TextView(this).apply {
+                text = "You: $msgBody"
                 textSize = 13f
                 setTextColor(Color.WHITE)
                 background = glassPill(Color.parseColor("#991E3A8A"), Color.parseColor("#6694A3B8"), 14)
@@ -1009,7 +1010,8 @@ class MainActivity : Activity() {
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT
                 ).apply { bottomMargin = dp(6) }
-            })
+            }
+            msgCol.addView(bubble)
         }
         msgScroll.addView(msgCol)
         contentContainer.addView(msgScroll)
@@ -1344,7 +1346,7 @@ class MainActivity : Activity() {
 
         headerCard.addView(innerProfileCol)
         col.addView(headerCard)
-        col.addView(buildProfileGiftsCard(targetKey))
+                col.addView(renderProfileGiftsSection(targetKey))
 
         if (storiesCount == 0) {
             col.addView(TextView(this).apply {
