@@ -1977,7 +1977,7 @@ abstract class AuthAndProfileActivity : BaseGlassActivity() {
         contentLayer.addView(scroll)
     }
 
-    protected fun renderBottomNavigation() {
+        protected fun renderBottomNavigation() {
         navBarContainer.removeAllViews()
         navBarContainer.background = pillDrawable(
             bgColor = if (currentTheme.isLightSurface) Color.parseColor("#E6F8FAFC") else Color.parseColor("#D9111827"),
@@ -2013,7 +2013,7 @@ abstract class AuthAndProfileActivity : BaseGlassActivity() {
         }
     }
 
-        override fun navigateTo(screen: AppScreen) {
+    override fun navigateTo(screen: AppScreen) {
         currentScreen = screen
         renderBottomNavigation()
         when (screen) {
