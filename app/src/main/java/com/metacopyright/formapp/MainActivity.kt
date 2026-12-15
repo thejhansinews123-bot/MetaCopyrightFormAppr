@@ -1,4 +1,4 @@
-package com.metacopyright.form
+package com.metacopyright.formapp
 
 import android.app.Activity
 import android.app.AlertDialog
