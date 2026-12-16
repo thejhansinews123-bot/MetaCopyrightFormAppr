@@ -49,6 +49,31 @@ data class MonitoringRecord(
     val completed: Boolean,
     val actorUsername: String
 )
+data class ChatMessageItem(
+    val id: String,
+    val senderName: String,
+    val text: String,
+    val timestamp: String,
+    val isMine: Boolean = false,
+    val isSystemNotice: Boolean = false
+)
+
+data class ChatThreadItem(
+    val id: String,
+    val title: String,
+    val handle: String = "",
+    val categoryType: String = "DIRECT",
+    val folderName: String = "INBOX",
+    val isDirectPerson: Boolean = true,
+    val dealAmount: String = "",
+    val dealBuyer: String = "",
+    val dealSeller: String = "",
+    val dealTopic: String = "",
+    val paymentScreenshotSent: Boolean = false,
+    val dealApproved: Boolean = false,
+    val messages: MutableList<ChatMessageItem> = mutableListOf()
+)
+
 object ValidationRules {
     fun isValidEmail(email: String): Boolean {
         return android.util.Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches()
@@ -80,7 +105,13 @@ enum class ScreenWallpaperTheme(val isLightSurface: Boolean) {
     PROTON_MAIL_VAULT(true),
     COPYRIGHT_DESK(true),
     MONITORING_RADAR(false),
-    LEADERBOARD_MISTY_SKY(true)
+    LEADERBOARD_MISTY_SKY(true),
+        SEARCH_OBSIDIAN_VORTEX(false),
+    PROFILE_ROSE_GLASS(true),
+    CHAT_WALL(true),
+    COPYRIGHT_TEXTS_WALL(true),
+    MONITORING_WALL(false)
+    
 }
 
 data class UserProfileItem(
@@ -189,6 +220,41 @@ abstract class BaseGlassActivity : AppCompatActivity() {
                 dp(heightDp)
             )
         }
+    }
+        protected fun metricBlock(valueText: String, labelText: String): LinearLayout {
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            addView(TextView(this@BaseGlassActivity).apply {
+                text = valueText
+                textSize = 15f
+                typeface = Typeface.DEFAULT_BOLD
+                gravity = Gravity.CENTER
+                setTextColor(Color.parseColor("#0F172A"))
+            })
+            addView(TextView(this@BaseGlassActivity).apply {
+                text = labelText
+                textSize = 11f
+                gravity = Gravity.CENTER
+                setTextColor(Color.parseColor("#475569"))
+            })
+        }
+    }
+
+    protected fun resolveGiftDrawable(giftKey: String): GradientDrawable {
+        val colorHex = when (giftKey) {
+            "car_bmw" -> "#2563EB"
+            "car_black" -> "#1E293B"
+            "car_green" -> "#16A34A"
+            "cat_crystal" -> "#9333EA"
+            "blue_plush" -> "#0284C7"
+            else -> "#475569"
+        }
+        return pillDrawable(
+            bgColor = Color.parseColor(colorHex),
+            radiusDp = 14f
+        )
     }
     
 
