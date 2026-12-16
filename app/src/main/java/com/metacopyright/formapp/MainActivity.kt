@@ -53,9 +53,14 @@ data class ChatMessageItem(
     val id: String,
     val senderName: String,
     val text: String,
-    val timestamp: String,
+    val timestamp: String = "Just now",
     val isMine: Boolean = false,
-    val isSystemNotice: Boolean = false
+    val isSystemNotice: Boolean = false,
+    val sender: String = senderName,
+    val isAdminAlert: Boolean = false,
+    val isQrCard: Boolean = false,
+    val hasScreenshot: Boolean = false,
+    val groupInviteLink: String = ""
 )
 
 data class ChatThreadItem(
@@ -221,6 +226,22 @@ abstract class BaseGlassActivity : AppCompatActivity() {
             )
         }
     }
+        protected fun pillDrawable(
+        bgColor: Int,
+        radiusDp: Float = 20f,
+        strokeColor: Int? = null,
+        strokeWidthDp: Int = 1
+    ): GradientDrawable {
+        return GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = dp(radiusDp).toFloat()
+            setColor(bgColor)
+            if (strokeColor != null) {
+                setStroke(dp(strokeWidthDp), strokeColor)
+            }
+        }
+        }
+        
         protected fun metricBlock(valueText: String, labelText: String): LinearLayout {
         return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
