@@ -714,7 +714,7 @@ abstract class AuthAndProfileActivity : BaseGlassActivity() {
             setOnClickListener { openChatCreationSheet("GROUP") }
         }
 
-        val centerHandle = TextView(this).apply {
+                val centerHandle = TextView(this).apply {
             text = target.username
             textSize = 18f
             typeface = Typeface.DEFAULT_BOLD
@@ -745,19 +745,18 @@ abstract class AuthAndProfileActivity : BaseGlassActivity() {
             ).apply { topMargin = dp(20) }
         }
 
-                    val avatarView = ImageView(this).apply {
-                setImageBitmap(createMonogramBitmap(target))
-                background = circleGlassDrawable(Color.parseColor("#263042"))
-                setPadding(dp(3), dp(3), dp(3), dp(3))
-                layoutParams = LinearLayout.LayoutParams(dp(72), dp(72))
-                if (!isOtherUser) {
-                    setOnClickListener {
-                        Toast.makeText(
-                            this@MainActivity,
-                            "Avatar picker coming soon",
-                            Toast.LENGTH_SHORT
-                        ).show()
-                    }
+        val avatarView = ImageView(this).apply {
+            setImageBitmap(createMonogramBitmap(target))
+            background = circleGlassDrawable(Color.parseColor("#263042"))
+            setPadding(dp(3), dp(3), dp(3), dp(3))
+            layoutParams = LinearLayout.LayoutParams(dp(72), dp(72))
+            if (!isOtherUser) {
+                setOnClickListener {
+                    Toast.makeText(
+                        this@MainActivity,
+                        "Avatar picker coming soon",
+                        Toast.LENGTH_SHORT
+                    ).show()
                 }
             }
         }
@@ -790,7 +789,6 @@ abstract class AuthAndProfileActivity : BaseGlassActivity() {
         rightStatsCol.addView(metricsRow)
         statsHeader.addView(avatarView)
         statsHeader.addView(rightStatsCol)
-
         val bioTv = TextView(this).apply {
             text = target.bio
             textSize = 14f
@@ -807,29 +805,30 @@ abstract class AuthAndProfileActivity : BaseGlassActivity() {
             textSize = 15f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(Color.WHITE)
-                        background = pillDrawable(Color.parseColor("#3B5BFF"), 26f)
+            background = pillDrawable(Color.parseColor("#3B5BFF"), 26f)
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
             ).apply { topMargin = dp(16) }
             setPadding(dp(16), dp(12), dp(16), dp(12))
-                            if (isOtherUser) {
-                    text = "Like"
-                    setOnClickListener {
-                        val updatedTarget = target.copy(likesCount = target.likesCount + 1)
-                        viewingProfileUser = updatedTarget
-                        renderProfileScreen()
-                    }
-                } else {
-                    text = "Edit Profile"
-                    setOnClickListener {
-                        Toast.makeText(
-                            this@MainActivity,
-                            "Profile editing coming soon",
-                            Toast.LENGTH_SHORT
-                        ).show()
-                    }
+            if (isOtherUser) {
+                text = "Like"
+                setOnClickListener {
+                    val updatedTarget = target.copy(likesCount = target.likesCount + 1)
+                    viewingProfileUser = updatedTarget
+                    renderProfileScreen()
                 }
+            } else {
+                text = "Edit Profile"
+                setOnClickListener {
+                    Toast.makeText(
+                        this@MainActivity,
+                        "Profile editing coming soon",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
+        }
 
         val subTabsRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -857,104 +856,8 @@ abstract class AuthAndProfileActivity : BaseGlassActivity() {
             }
         }
 
-        val giftsPill = Button(this).apply {
-            text = "🎁  Gifts"
-            isAllCaps = false
-            setTextColor(Color.parseColor("#18181B"))
-            background = pillDrawable(
-                if (activeProfileTab == "GIFTS") Color.parseColor("#D9FFFFFF") else Color.parseColor("#88FFF5F8"),
-                24f,
-                Color.parseColor("#E6FFFFFF")
-            )
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
-                leftMargin = dp(6)
-            }
-            setOnClickListener {
-                activeProfileTab = "GIFTS"
-                renderProfileScreen()
-            }
-        }
-
         subTabsRow.addView(storiesPill)
-        subTabsRow.addView(giftsPill)
-
-        val tabContentBox = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = dp(34) }
-        }
-
-        if (activeProfileTab == "STORIES") {
-            if (target.storyCaptions.isEmpty()) {
-                val camBadge = TextView(this).apply {
-                    text = "📷"
-                    textSize = 42f
-                    gravity = Gravity.CENTER
-                    background = circleGlassDrawable(Color.parseColor("#55FFFFFF"), Color.parseColor("#18181B"))
-                    layoutParams = LinearLayout.LayoutParams(dp(96), dp(96))
-                }
-                val emptyTv = TextView(this).apply {
-                    text = "No stories yet"
-                    textSize = 18f
-                    typeface = Typeface.DEFAULT_BOLD
-                    setTextColor(Color.parseColor("#18181B"))
-                    setPadding(0, dp(14), 0, 0)
-                }
-                tabContentBox.addView(camBadge)
-                tabContentBox.addView(emptyTv)
-            } else {
-                for (cap in target.storyCaptions) {
-                    val itemCard = TextView(this).apply {
-                        text = "• $cap"
-                        textSize = 14f
-                        setTextColor(Color.parseColor("#18181B"))
-                        background = glassCardDrawable(Color.parseColor("#B8FFFFFF"), Color.WHITE, 16f)
-                        layoutParams = LinearLayout.LayoutParams(
-                            ViewGroup.LayoutParams.MATCH_PARENT,
-                            ViewGroup.LayoutParams.WRAP_CONTENT
-                        ).apply { bottomMargin = dp(8) }
-                        setPadding(dp(14), dp(12), dp(14), dp(12))
-                    }
-                    tabContentBox.addView(itemCard)
-                }
-            }
-        } else {
-            for (giftKey in target.gifts) {
-                val gCard = LinearLayout(this).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    gravity = Gravity.CENTER_VERTICAL
-                                    background = pillDrawable(
-                    bgColor = Color.parseColor("#182030"),
-                    radiusDp = 16f,
-                    strokeColor = Color.parseColor("#2E3A52"),
-                    strokeWidthDp = 1
-                )
-                    layoutParams = LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        ViewGroup.LayoutParams.WRAP_CONTENT
-                    ).apply { bottomMargin = dp(8) }
-                    setPadding(dp(14), dp(10), dp(14), dp(10))
-                }
-                val gIcon = ImageView(this).apply {
-                    val resId = resolveGiftDrawable(giftKey)
-                    if (resId != 0) setImageResource(resId)
-                    else setImageBitmap(createMonogramBitmap(giftKey, 40, "#3B5BFF"))
-                    layoutParams = LinearLayout.LayoutParams(dp(44), dp(44)).apply { rightMargin = dp(12) }
-                }
-                val gLabel = TextView(this).apply {
-                    text = "Gift: $giftKey"
-                    textSize = 14f
-                    typeface = Typeface.DEFAULT_BOLD
-                    setTextColor(Color.parseColor("#18181B"))
-                }
-                gCard.addView(gIcon)
-                gCard.addView(gLabel)
-                tabContentBox.addView(gCard)
-            }
-        }
+        tabContentBox.addView(gCard)
 
         col.addView(topRow)
         col.addView(statsHeader)
@@ -965,7 +868,7 @@ abstract class AuthAndProfileActivity : BaseGlassActivity() {
 
         scroll.addView(col)
         contentLayer.addView(scroll)
-    }
+}
 
     protected val chatThreads: MutableList<ChatThreadItem> = mutableListOf(
         ChatThreadItem(
