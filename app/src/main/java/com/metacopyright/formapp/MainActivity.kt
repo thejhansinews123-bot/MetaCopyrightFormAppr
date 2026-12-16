@@ -49,6 +49,27 @@ data class MonitoringRecord(
     val completed: Boolean,
     val actorUsername: String
 )
+object ValidationRules {
+    fun isValidEmail(email: String): Boolean {
+        return android.util.Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches()
+    }
+
+    fun isValidPassword(password: String): Boolean {
+        return password.length >= 6 &&
+            password.any { it.isLetter() } &&
+            password.any { it.isDigit() }
+    }
+
+    fun isValidUsername(username: String): Boolean {
+        val clean = username.trim()
+        return clean.length in 5..20 &&
+            clean.all { it.isLetterOrDigit() || it == '.' || it == '_' }
+    }
+
+    fun isValidDisplayName(name: String): Boolean {
+        return name.trim().length in 1..20
+    }
+}
 
 enum class ScreenWallpaperTheme(val isLightSurface: Boolean) {
     AUTH_GLASS(false),
@@ -138,7 +159,38 @@ abstract class BaseGlassActivity : AppCompatActivity() {
         canvas.drawText(initial, sizePx / 2f, yPos, textPaint)
         return bitmap
     }
+    protected fun styledInput(
+        hintText: String,
+        inputTypeFlags: Int,
+        maxLength: Int
+    ): EditText {
+        return EditText(this).apply {
+            hint = hintText
+            inputType = inputTypeFlags
+            maxLines = 1
+            setSingleLine(true)
+            filters = arrayOf(InputFilter.LengthFilter(maxLength))
+            setTextColor(Color.parseColor("#0F172A"))
+            setHintTextColor(Color.parseColor("#64748B"))
+            textSize = 14f
+            background = pillDrawable(
+                bgColor = Color.parseColor("#F8FAFC"),
+                radiusDp = 16f,
+                strokeColor = Color.parseColor("#CBD5E1")
+            )
+            setPadding(dp(14), dp(11), dp(14), dp(11))
+        }
+    }
 
+    protected fun spacer(heightDp: Int): View {
+        return View(this).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(heightDp)
+            )
+        }
+    }
+    
 
     protected fun applyScreenWallpaper(theme: ScreenWallpaperTheme) {
         currentTheme = theme
