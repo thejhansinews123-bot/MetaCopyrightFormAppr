@@ -746,14 +746,14 @@ abstract class AuthAndProfileActivity : BaseGlassActivity() {
         }
 
         val avatarView = ImageView(this).apply {
-            setImageBitmap(createMonogramBitmap(target))
+            setImageBitmap(createMonogramBitmap(target.displayName))
             background = circleGlassDrawable(Color.parseColor("#263042"))
             setPadding(dp(3), dp(3), dp(3), dp(3))
             layoutParams = LinearLayout.LayoutParams(dp(72), dp(72))
             if (!isOtherUser) {
-                setOnClickListener {
+                setOnClickListener { v ->
                     Toast.makeText(
-                        this@MainActivity,
+                        v.context,
                         "Avatar picker coming soon",
                         Toast.LENGTH_SHORT
                     ).show()
@@ -789,6 +789,7 @@ abstract class AuthAndProfileActivity : BaseGlassActivity() {
         rightStatsCol.addView(metricsRow)
         statsHeader.addView(avatarView)
         statsHeader.addView(rightStatsCol)
+
         val bioTv = TextView(this).apply {
             text = target.bio
             textSize = 14f
@@ -820,9 +821,9 @@ abstract class AuthAndProfileActivity : BaseGlassActivity() {
                 }
             } else {
                 text = "Edit Profile"
-                setOnClickListener {
+                setOnClickListener { v ->
                     Toast.makeText(
-                        this@MainActivity,
+                        v.context,
                         "Profile editing coming soon",
                         Toast.LENGTH_SHORT
                     ).show()
@@ -868,8 +869,8 @@ abstract class AuthAndProfileActivity : BaseGlassActivity() {
 
         scroll.addView(col)
         contentLayer.addView(scroll)
-}
-
+    }
+        
     protected val chatThreads: MutableList<ChatThreadItem> = mutableListOf(
         ChatThreadItem(
             id = "chat_uyrerare",
@@ -1320,12 +1321,12 @@ abstract class AuthAndProfileActivity : BaseGlassActivity() {
         }
     }
 
-        private fun handleEscrowRoomStep(room: ChatThreadItem, text: String) {
+            private fun handleEscrowRoomStep(room: ChatThreadItem, text: String) {
         val mentionedHandles = Regex("@?[A-Za-z0-9_]+").findAll(text).map { it.value }.toList()
         if (room.dealAmount == null && mentionedHandles.isNotEmpty()) {
             val updatedRoom = room.copy(
-                dealBuyer = mentionedHandles.firstOrNull(),
-                dealSeller = mentionedHandles.getOrNull(1),
+                dealBuyer = mentionedHandles.firstOrNull() ?: "",
+                dealSeller = mentionedHandles.getOrNull(1) ?: "",
                 dealTopic = text
             )
             val idx = chatThreads.indexOfFirst { it.id == room.id }
@@ -1357,8 +1358,24 @@ abstract class AuthAndProfileActivity : BaseGlassActivity() {
             )
         }
     }
-    }
 
+    private fun handlePaymentScreenshotSent(thread: ChatThreadItem) {
+        val updatedThread = thread.copy(
+            paymentScreenshotSent = true,
+            dealApproved = true
+        )
+        val idx = chatThreads.indexOfFirst { it.id == thread.id }
+        if (idx >= 0) chatThreads[idx] = updatedThread
+        if (activeChatThread?.id == thread.id) activeChatThread = updatedThread
+        updatedThread.messages.add(
+            ChatMessageItem(loggedInUser.username, "Sent payment screenshot", "Now")
+        )
+        adminNotifications.add(
+            0,
+            "Payment SS uploaded in ${updatedThread.title}"
+        )
+    }
+    
         private fun handlePaymentScreenshotSent(thread: ChatThreadItem) {
         val updatedThread = thread.copy(
             paymentScreenshotSent = true,
