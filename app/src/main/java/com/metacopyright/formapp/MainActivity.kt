@@ -235,7 +235,7 @@ abstract class BaseGlassActivity : AppCompatActivity() {
     ): GradientDrawable {
         return GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
-            cornerRadius = dp(radiusDp).toFloat()
+            cornerRadius = dp(radiusDp.toInt()).toFloat()
             setColor(bgColor)
             if (strokeColor != null) {
                 setStroke(dp(strokeWidthDp), strokeColor)
@@ -1263,7 +1263,23 @@ abstract class AuthAndProfileActivity : BaseGlassActivity() {
         root.addView(composer)
         contentLayer.addView(root)
     }
-
+    private fun handlePaymentScreenshotSent(thread: ChatThreadItem) {
+        val updatedThread = thread.copy(
+            paymentScreenshotSent = true,
+            dealApproved = true
+        )
+        val idx = chatThreads.indexOfFirst { it.id == thread.id }
+        if (idx >= 0) chatThreads[idx] = updatedThread
+        if (activeChatThread?.id == thread.id) activeChatThread = updatedThread
+        updatedThread.messages.add(
+            ChatMessageItem(loggedInUser.username, "Sent payment screenshot", "Now")
+        )
+        adminNotifications.add(
+            0,
+            "Payment SS uploaded in ${updatedThread.title}"
+        )
+    }
+    
     private fun processChatCommandOrMessage(thread: ChatThreadItem, text: String) {
         thread.messages.add(ChatMessageItem(loggedInUser.username, text, "Now"))
 
