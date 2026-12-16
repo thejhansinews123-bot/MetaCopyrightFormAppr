@@ -2259,6 +2259,7 @@ abstract class AuthAndProfileActivity : BaseGlassActivity() {
 class MainActivity : AuthAndProfileActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        ensureBaseShell()
         renderAuthOnboardingScreen()
     }
 }
