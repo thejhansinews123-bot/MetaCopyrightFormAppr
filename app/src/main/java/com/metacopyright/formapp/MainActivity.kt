@@ -2256,9 +2256,18 @@ abstract class AuthAndProfileActivity : BaseGlassActivity() {
     }
 }
 
-class MainActivity : AuthAndProfileActivity() {
+     class MainActivity : AuthAndProfileActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Thread.setDefaultUncaughtExceptionHandler { _, throwable ->
+            runOnUiThread {
+                val msg = "${throwable::class.simpleName}: ${throwable.message}\n" +
+                    throwable.stackTrace.take(6).joinToString("\n") {
+                        "${it.className.substringAfterLast('.')}.${it.methodName}:${it.lineNumber}"
+                    }
+                Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
+            }
+        }
         ensureBaseShell()
         renderAuthOnboardingScreen()
     }
