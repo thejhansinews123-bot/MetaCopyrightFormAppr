@@ -14,6 +14,7 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.HorizontalScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.core.view.setMargins
@@ -501,8 +502,12 @@ abstract class AuthAndProfileActivity : BaseGlassActivity() {
                 Toast.makeText(this, "Name must be 1 to 20 characters", Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }
-            loggedInUser.username = uname
-            loggedInUser.displayName = dname
+                        val updatedUser = loggedInUser.copy(
+                username = uname,
+                displayName = dname
+            )
+            loggedInUser = updatedUser
+            viewingProfileUser = updatedUser
             viewingProfileUser = loggedInUser
             isViewingSelfProfile = true
             navigateTo(AppScreen.HOME)
@@ -565,7 +570,9 @@ abstract class AuthAndProfileActivity : BaseGlassActivity() {
             textSize = 15f
             background = null
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-            singleLine = true
+                        maxLines = 1
+            setSingleLine(true)
+            
         }
 
         val resultsCol = LinearLayout(this).apply {
@@ -738,21 +745,18 @@ abstract class AuthAndProfileActivity : BaseGlassActivity() {
             ).apply { topMargin = dp(20) }
         }
 
-        val avatarView = ImageView(this).apply {
-            val customUri = target.avatarUri
-            if (customUri != null) {
-                setImageURI(Uri.parse(customUri))
-            } else {
-                setImageBitmap(createMonogramBitmap(target.displayName, 84, "#18181B"))
-            }
-            background = circleGlassDrawable(Color.parseColor("#88FFFFFF"), Color.WHITE)
-            setPadding(dp(3), dp(3), dp(3), dp(3))
-            layoutParams = LinearLayout.LayoutParams(dp(86), dp(86)).apply { rightMargin = dp(16) }
-            if (!isOtherUser) {
-                setOnClickListener {
-                    pickImageFromGallery { uri ->
-                        target.avatarUri = uri.toString()
-                        renderProfileScreen()
+                    val avatarView = ImageView(this).apply {
+                setImageBitmap(createMonogramBitmap(target))
+                background = circleGlassDrawable(Color.parseColor("#263042"))
+                setPadding(dp(3), dp(3), dp(3), dp(3))
+                layoutParams = LinearLayout.LayoutParams(dp(72), dp(72))
+                if (!isOtherUser) {
+                    setOnClickListener {
+                        Toast.makeText(
+                            this@MainActivity,
+                            "Avatar picker coming soon",
+                            Toast.LENGTH_SHORT
+                        ).show()
                     }
                 }
             }
@@ -809,17 +813,23 @@ abstract class AuthAndProfileActivity : BaseGlassActivity() {
                 ViewGroup.LayoutParams.WRAP_CONTENT
             ).apply { topMargin = dp(16) }
             setPadding(dp(16), dp(12), dp(16), dp(12))
-            if (isOtherUser) {
-                text = "Like"
-                setOnClickListener {
-                    target.likesCount += 1
-                    renderProfileScreen()
+                            if (isOtherUser) {
+                    text = "Like"
+                    setOnClickListener {
+                        val updatedTarget = target.copy(likesCount = target.likesCount + 1)
+                        viewingProfileUser = updatedTarget
+                        renderProfileScreen()
+                    }
+                } else {
+                    text = "Edit Profile"
+                    setOnClickListener {
+                        Toast.makeText(
+                            this@MainActivity,
+                            "Profile editing coming soon",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
                 }
-            } else {
-                text = "Edit Profile"
-                setOnClickListener { openSelfEditDialog(target) }
-            }
-        }
 
         val subTabsRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -916,7 +926,12 @@ abstract class AuthAndProfileActivity : BaseGlassActivity() {
                 val gCard = LinearLayout(this).apply {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER_VERTICAL
-                    background = glassCardDrawable(Color.parseColor("#B8FFFFFF"), Color.WHITE, 16f)
+                                    background = pillDrawable(
+                    bgColor = Color.parseColor("#182030"),
+                    radiusDp = 16f,
+                    strokeColor = Color.parseColor("#2E3A52"),
+                    strokeWidthDp = 1
+                )
                     layoutParams = LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT,
                         ViewGroup.LayoutParams.WRAP_CONTENT
@@ -1402,40 +1417,33 @@ abstract class AuthAndProfileActivity : BaseGlassActivity() {
         }
     }
 
-    private fun handleEscrowRoomStep(room: ChatThreadItem, text: String) {
-        val mentionedHandles = Regex("@?[A-Za-z0-9._]{3,20}").findAll(text).map { it.value }.toList()
-        if (room.dealAmount == null && mentionedHandles.size >= 2) {
-            room.dealBuyer = mentionedHandles[0]
-            room.dealSeller = mentionedHandles[1]
-            room.dealTopic = text
-            room.messages.add(ChatMessageItem("EscrowBot", "Enter your deal ammount", "Now"))
+        private fun handleEscrowRoomStep(room: ChatThreadItem, text: String) {
+        val mentionedHandles = Regex("@?[A-Za-z0-9_]+").findAll(text).map { it.value }.toList()
+        if (room.dealAmount == null && mentionedHandles.isNotEmpty()) {
+            val updatedRoom = room.copy(
+                dealBuyer = mentionedHandles.firstOrNull(),
+                dealSeller = mentionedHandles.getOrNull(1),
+                dealTopic = text
+            )
+            val idx = chatThreads.indexOfFirst { it.id == room.id }
+            if (idx >= 0) chatThreads[idx] = updatedRoom
+            if (activeChatThread?.id == room.id) activeChatThread = updatedRoom
+            updatedRoom.messages.add(ChatMessageItem("EscrowBot", "Buyer/Seller/Topic set. Now enter deal amount.", "Now"))
             return
         }
 
         val amountMatch = Regex("^\\d+(?:\\.\\d+)?$").find(text.trim())
         if (room.dealBuyer != null && room.dealAmount == null && amountMatch != null) {
             val amt = amountMatch.value
-            room.dealAmount = amt
-            // Dynamic group title update to Mm deal || <amount>
-            val updatedTitle = "Mm deal || $amt"
-            val idx = chatThreads.indexOfFirst { it.id == room.id }
-            val renamed = ChatThreadItem(
-                id = room.id,
+            val updatedTitle = "Mm deal || ${room.dealTopic ?: "Deal"} || $$amt"
+            val renamed = room.copy(
                 title = updatedTitle,
-                handle = room.handle,
                 isDirectPerson = false,
-                categoryType = room.categoryType,
-                folderName = room.folderName,
-                dealBuyer = room.dealBuyer,
-                dealSeller = room.dealSeller,
-                dealTopic = room.dealTopic,
-                dealAmount = amt,
-                paymentScreenshotSent = room.paymentScreenshotSent,
-                dealApproved = room.dealApproved,
-                messages = room.messages
+                dealAmount = amt
             )
+            val idx = chatThreads.indexOfFirst { it.id == room.id }
             if (idx >= 0) chatThreads[idx] = renamed
-            activeChatThread = renamed
+            if (activeChatThread?.id == room.id) activeChatThread = renamed
             renamed.messages.add(
                 ChatMessageItem(
                     "EscrowBot",
@@ -1446,21 +1454,23 @@ abstract class AuthAndProfileActivity : BaseGlassActivity() {
             )
         }
     }
+    }
 
-    private fun handlePaymentScreenshotSent(thread: ChatThreadItem) {
-        thread.paymentScreenshotSent = true
-        thread.messages.add(
-            ChatMessageItem(loggedInUser.username, "[Payment Screenshot Sent]", "Now", hasScreenshot = true)
+        private fun handlePaymentScreenshotSent(thread: ChatThreadItem) {
+        val updatedThread = thread.copy(
+            paymentScreenshotSent = true,
+            dealApproved = true
+        )
+        val idx = chatThreads.indexOfFirst { it.id == thread.id }
+        if (idx >= 0) chatThreads[idx] = updatedThread
+        if (activeChatThread?.id == thread.id) activeChatThread = updatedThread
+        updatedThread.messages.add(
+            ChatMessageItem(loggedInUser.username, "Sent payment screenshot", "Now")
         )
         adminNotifications.add(
             0,
-            "Payment SS uploaded in ${thread.title} (${thread.dealAmount ?: "deal"}) — review & approve"
+            "Payment SS uploaded in ${updatedThread.title}"
         )
-        thread.dealApproved = true
-        thread.messages.add(
-            ChatMessageItem("Middleman", "you can continue your deal", "Now", isAdminAlert = true)
-        )
-        renderChatThreadScreen()
     }
         protected var protonMailLoggedIn: Boolean = false
     protected var insideProtonMailSession: Boolean = false
