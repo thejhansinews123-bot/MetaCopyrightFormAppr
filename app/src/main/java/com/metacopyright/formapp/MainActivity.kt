@@ -20,6 +20,10 @@ import androidx.core.view.setMargins
 import android.os.Bundle
 import android.graphics.drawable.GradientDrawable
 import androidx.appcompat.app.AppCompatActivity
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import androidx.appcompat.app.AlertDialog
 
 enum class AppScreen {
     AUTH,
@@ -36,6 +40,15 @@ enum class AppScreen {
     MONITORING,
     LEADERBOARD
 }
+data class MonitoringRecord(
+    val id: String,
+    val targetUsername: String,
+    val actionType: String,
+    val statusText: String,
+    val timeTaken: String,
+    val completed: Boolean,
+    val actorUsername: String
+)
 
 enum class ScreenWallpaperTheme(val isLightSurface: Boolean) {
     AUTH_GLASS(false),
@@ -74,20 +87,58 @@ abstract class BaseGlassActivity : AppCompatActivity() {
         return (value * resources.displayMetrics.density).toInt()
     }
 
-    protected fun pillDrawable(
-        bgColor: Int,
-        radiusDp: Float,
-        strokeColor: Int = Color.TRANSPARENT
+        protected fun glassCardDrawable(
+        fillColor: Int,
+        strokeColor: Int = Color.TRANSPARENT,
+        radiusDp: Float = 20f,
+        strokeWidthDp: Int = 1
     ): GradientDrawable {
         return GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
-            setColor(bgColor)
+            setColor(fillColor)
             cornerRadius = radiusDp * resources.displayMetrics.density
-            if (strokeColor != Color.TRANSPARENT) {
-                setStroke(dp(1), strokeColor)
+            if (strokeWidthDp > 0 && strokeColor != Color.TRANSPARENT) {
+                setStroke(dp(strokeWidthDp), strokeColor)
             }
         }
     }
+
+    protected fun circleGlassDrawable(
+        bgColor: Int = Color.parseColor("#80FFFFFF"),
+        strokeColor: Int = Color.parseColor("#CCFFFFFF")
+    ): GradientDrawable {
+        return GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(bgColor)
+            setStroke(dp(1), strokeColor)
+        }
+    }
+
+    protected fun createMonogramBitmap(
+        label: String,
+        sizeDp: Int = 40,
+        bgHex: String = "#2563EB"
+    ): Bitmap {
+        val sizePx = dp(sizeDp).coerceAtLeast(1)
+        val clean = label.trim().ifEmpty { "?" }
+        val initial = clean.first().uppercaseChar().toString()
+        val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = runCatching { Color.parseColor(bgHex) }.getOrElse { Color.parseColor("#2563EB") }
+        }
+        canvas.drawCircle(sizePx / 2f, sizePx / 2f, sizePx / 2f, bgPaint)
+        val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            textSize = sizePx * 0.42f
+            textAlign = Paint.Align.CENTER
+            typeface = Typeface.DEFAULT_BOLD
+        }
+        val yPos = (canvas.height / 2f) - ((textPaint.descent() + textPaint.ascent()) / 2f)
+        canvas.drawText(initial, sizePx / 2f, yPos, textPaint)
+        return bitmap
+    }
+
 
     protected fun applyScreenWallpaper(theme: ScreenWallpaperTheme) {
         currentTheme = theme
