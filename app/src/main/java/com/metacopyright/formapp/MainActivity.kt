@@ -128,8 +128,8 @@ data class UserProfileItem(
     val storiesCount: Int = 0,
     val likesCount: Int = 0,
     val dealsCount: Int = 0,
-    val accountsRemoved: Int = 0,
-    val accountsUnbanned: Int = 0,
+    var accountsUnbanned: Int = 0,
+    var accountsRemoved: Int = 0,
     val verified: Boolean = false,
     val gifts: MutableList<String> = mutableListOf(),
     val storyCaptions: MutableList<String> = mutableListOf()
@@ -227,7 +227,7 @@ abstract class BaseGlassActivity : AppCompatActivity() {
             )
         }
     }
-        protected fun pillDrawable(
+            protected fun pillDrawable(
         bgColor: Int,
         radiusDp: Float = 20f,
         strokeColor: Int? = null,
@@ -241,7 +241,8 @@ abstract class BaseGlassActivity : AppCompatActivity() {
                 setStroke(dp(strokeWidthDp), strokeColor)
             }
         }
-        }
+    }
+
         
         protected fun metricBlock(valueText: String, labelText: String): LinearLayout {
         return LinearLayout(this).apply {
@@ -856,9 +857,15 @@ abstract class AuthAndProfileActivity : BaseGlassActivity() {
                 renderProfileScreen()
             }
         }
-
+        val tabContentBox = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(10) }
+        }
+        
         subTabsRow.addView(storiesPill)
-        tabContentBox.addView(gCard)
 
         col.addView(topRow)
         col.addView(statsHeader)
@@ -1357,41 +1364,7 @@ abstract class AuthAndProfileActivity : BaseGlassActivity() {
                 )
             )
         }
-    }
-
-    private fun handlePaymentScreenshotSent(thread: ChatThreadItem) {
-        val updatedThread = thread.copy(
-            paymentScreenshotSent = true,
-            dealApproved = true
-        )
-        val idx = chatThreads.indexOfFirst { it.id == thread.id }
-        if (idx >= 0) chatThreads[idx] = updatedThread
-        if (activeChatThread?.id == thread.id) activeChatThread = updatedThread
-        updatedThread.messages.add(
-            ChatMessageItem(loggedInUser.username, "Sent payment screenshot", "Now")
-        )
-        adminNotifications.add(
-            0,
-            "Payment SS uploaded in ${updatedThread.title}"
-        )
-    }
-    
-        private fun handlePaymentScreenshotSent(thread: ChatThreadItem) {
-        val updatedThread = thread.copy(
-            paymentScreenshotSent = true,
-            dealApproved = true
-        )
-        val idx = chatThreads.indexOfFirst { it.id == thread.id }
-        if (idx >= 0) chatThreads[idx] = updatedThread
-        if (activeChatThread?.id == thread.id) activeChatThread = updatedThread
-        updatedThread.messages.add(
-            ChatMessageItem(loggedInUser.username, "Sent payment screenshot", "Now")
-        )
-        adminNotifications.add(
-            0,
-            "Payment SS uploaded in ${updatedThread.title}"
-        )
-    }
+            }
         protected var protonMailLoggedIn: Boolean = false
     protected var insideProtonMailSession: Boolean = false
     protected var selectedLeaderboardCategory: String = "ALL" // "ALL", "BANS", "UNBANS", "DEALS"
@@ -2021,7 +1994,7 @@ abstract class AuthAndProfileActivity : BaseGlassActivity() {
         contentLayer.addView(scroll)
     }
 
-    private fun recordCompletedMonitoring(rawTarget: String, duration: String, actionType: String) {
+        private fun recordCompletedMonitoring(rawTarget: String, duration: String, actionType: String) {
         val uname = rawTarget.trim().ifEmpty { "target_account" }
         val timeStr = duration.trim().ifEmpty { "12m 15s" }
         val statusMsg = if (actionType == "UNBAN") "account has been unbanned" else "account has been banned"
@@ -2037,7 +2010,11 @@ abstract class AuthAndProfileActivity : BaseGlassActivity() {
         )
         monitoringLogs.add(0, record)
 
-        if (actionType == "UNBAN") loggedInUser.accountsUnbanned += 1 else loggedInUser.accountsRemoved += 1
+        if (actionType == "UNBAN") {
+            loggedInUser.accountsUnbanned += 1
+        } else {
+            loggedInUser.accountsRemoved += 1
+        }
 
         AlertDialog.Builder(this)
             .setTitle("Monitoring Notification")
@@ -2046,7 +2023,6 @@ abstract class AuthAndProfileActivity : BaseGlassActivity() {
             .show()
         renderMonitoringScreen()
     }
-
     protected fun renderLeaderboardScreen() {
         applyScreenWallpaper(ScreenWallpaperTheme.LEADERBOARD_MISTY_SKY)
         navBarContainer.visibility = View.VISIBLE
